@@ -1,0 +1,70 @@
+MARBLE MADNESS V4 - 86BOX DISPLAY AND INPUT CHECKS
+================================================
+Retro Erik using Codex
+2026-12-22
+
+Environment
+-----------
+86Box 6.0 build 9001, Windows x64, Qt software renderer.
+DataExpert AMI 286, Intel 80286 at 12.5 MHz, 1024 KB configured RAM.
+IBM CGA: Composite / Old for the composite check; RGB / IBM 5153
+for a separate RGB check. MS-DOS 6.22, 1.44 MB boot floppy MM-V4.IMG.
+
+Binary SHA-256
+--------------
+MAIN.PTL (43,635 bytes):
+626485682601BACF2D223A934CC5BA558E583DAE759F9D3FE7EA475F005A1852
+MARBLE.COM (20,096 bytes):
+2A497D11D8ADA8CFF3902B0713EDE3D3608527A663B90B4AA99D6644C337FE72
+MM-V4.IMG:
+48B1DE15D0B945AF484410F9FF1D11ADAB4D2057313C3741C6FF1B4A93B3CBA0
+
+Results
+-------
+PASS: Composite display, C ON: coloured menu and composite game image.
+      V4-COMPOSITE-ON.PNG; V4-PAUSED-A.PNG.
+PASS: Composite display, C OFF: monochrome menu, as mode 5 disables
+      the colour burst. V4-COMPOSITE-OFF.PNG.
+PASS: C ON restores composite menu colour after the OFF check.
+PASS: RGB display, C OFF: cyan / bright red / white menu.
+      V4-RGB-OFF.PNG.
+PASS: RGB display, C ON: cyan / bright magenta / white menu.
+      V4-RGB-ON.PNG.
+PASS: Numeric keypad 6 (scan 4Dh) moves player 1 to the right.
+      V4-RGB-KEYPAD-BEFORE.PNG; V4-RGB-KEYPAD-AFTER.PNG.
+PASS: The physical Pause-key input path pauses and resumes the game.
+      V4-PAUSED-A.PNG and V4-PAUSED-B.PNG have identical game pixels
+      over two seconds. V4-RESUMED.PNG shows the countdown advancing.
+PASS: Esc from a paused race returns to the menu after floppy loading.
+      V4-RGB-ESC-6SEC.PNG.
+PASS: A separate Esc at the menu returns to the DOS A:\> prompt.
+      The original loader prints its exit text. V4-EXIT-TO-DOS.PNG.
+
+Conclusion
+----------
+The monochrome menu with C OFF on a composite display is normal mode-5
+behaviour. The palette is initialized: the same menu remains coloured
+on the RGB display. A game option does not change the emulated cable
+or monitor selected in 86Box.
+
+Method and scope
+----------------
+These PNGs capture the actual 86Box window, including its rendered
+output. They are not RGBI reconstructions from guest video RAM.
+The successful input checks used SENDKEY.PS1 to deliver Windows scan
+codes to the verified foreground 86Box window. The emulator translated
+them through its keyboard controller and the game's actual IRQ handler.
+No game memory or executable code was changed for these checks.
+
+SENDKEY.PS1 checks the process name, process ID, window ownership and
+foreground window before input, and always sends the matching key-up.
+The WinApp virtual-key transport omits wScan, which this 86Box input
+path ignores; using a nonzero scan code resolved that test limitation.
+
+Only keypad 6 was exercised in this live emulator check. VERIFY.PY
+separately compares all nine keypad mappings and boost with the original
+controls. Tandy timing was checked separately in DOSBox. These are
+short functional checks rather than a complete playthrough.
+
+The original test VM retains Composite / Old and boots v4 with /C.
+The RGB comparison configuration is isolated in LIVE\86box.cfg.

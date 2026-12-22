@@ -1,0 +1,20 @@
+* text=auto
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.PY text eol=lf
+*.ASM text eol=lf
+*.PS1 text eol=lf
+*.yml text eol=lf
+*.COM binary
+*.PTL binary
+*.PIC binary
+*.png binary
+*.PNG binary
+*.ZIP binary
+*.TXT -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.DOC -text -whitespace
+*.BAT -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.CNF -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+downloads/SHA256SUMS.TXT text eol=lf

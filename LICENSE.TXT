@@ -1,0 +1,17 @@
+MARBLE MADNESS - COPYRIGHT AND LICENSING
+======================================
+
+Original game programs, data, artwork, and documentation retain their
+existing copyrights and licence terms. Original credits identify Atari
+Games / Electronic Arts and programmers W. Harvey and J. Nitchals.
+
+This project does not relicense the original or modified game as MIT,
+GPL, Creative Commons, freeware, or public-domain software. No new
+redistribution permission for the original game is granted here.
+The description "abandonware" is not a copyright licence.
+
+Patch and documentation: Retro Erik using Codex.
+No separate open-source licence for these contributions has been selected.
+
+See LICENSE.md in the source repository for further details.
+https://www.youtube.com/@RetroErik

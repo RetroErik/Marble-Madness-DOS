@@ -1,0 +1,75 @@
+﻿# Retro Erik using Codex
+# https://www.youtube.com/@RetroErik
+# Build the 8086 startup patch while retaining the exact original game.
+
+$ErrorActionPreference = 'Stop'
+$gameRoot = $PSScriptRoot
+$originalHash = '47B7773E66E9862A31711C66FD3EEA9E94D395393C284D8FDED04D027FFF2B75'
+$activePath = Join-Path $gameRoot 'MAIN.PTL'
+$originalFolder = Join-Path $gameRoot 'ORIGINAL'
+$originalPath = Join-Path $originalFolder 'MAIN.PTL'
+$newPath = Join-Path $gameRoot 'MAIN.NEW'
+$loaderPath = Join-Path $gameRoot 'MARBLE.COM'
+$originalLoaderPath = Join-Path $originalFolder 'MARBLE.COM'
+$loaderHash = '6E1C0C892A0F0BD3D0B0232362D396F6C0C4572394160DF7B44036E8F3695940'
+
+if (-not (Test-Path -LiteralPath $originalPath)) {
+    if ((Get-FileHash -LiteralPath $activePath -Algorithm SHA256).Hash -ne $originalHash) {
+        throw 'MAIN.PTL does not match the supported release; no files changed.'
+    }
+    New-Item -ItemType Directory -Path $originalFolder -Force | Out-Null
+    Copy-Item -LiteralPath $activePath -Destination $originalPath
+}
+if ((Get-FileHash -LiteralPath $originalPath -Algorithm SHA256).Hash -ne $originalHash) {
+    throw 'ORIGINAL\MAIN.PTL does not match the supported release.'
+}
+if (-not (Test-Path -LiteralPath $originalLoaderPath)) {
+    if ((Get-FileHash -LiteralPath $loaderPath -Algorithm SHA256).Hash -ne $loaderHash) {
+        throw 'MARBLE.COM does not match the supported original loader.'
+    }
+    Copy-Item -LiteralPath $loaderPath -Destination $originalLoaderPath
+}
+if ((Get-FileHash -LiteralPath $originalLoaderPath -Algorithm SHA256).Hash -ne $loaderHash) {
+    throw 'ORIGINAL\MARBLE.COM does not match the supported release.'
+}
+
+Push-Location -LiteralPath $gameRoot
+try {
+    & nasm -f bin -w+all -Werror -o MAIN.NEW -l CGAOPT.LST CGAOPT.ASM
+    if ($LASTEXITCODE -ne 0) { throw 'NASM failed; active MAIN.PTL was not replaced.' }
+
+    $originalBytes = [System.IO.File]::ReadAllBytes($originalPath)
+    $newBytes = [System.IO.File]::ReadAllBytes($newPath)
+    if ($newBytes.Length -le $originalBytes.Length -or $newBytes.Length + 0x100 -gt 0xac00) {
+        throw 'The assembled image has an unexpected size.'
+    }
+    if ($newBytes[0x38] -ne 0xe9) { throw 'The entry jump is missing.' }
+$patchRanges = @(@(0x38,0x3b), @(0x500,0x50d), @(0x6bf,0x6c2), @(0x6de,0x6e1),
+        @(0x705,0x70b), @(0x718,0x71b), @(0x817,0x81b), @(0x907,0x90a),
+        @(0x97f,0x982), @(0xd1c,0xd1f), @(0xd44,0xd47), @(0xd70,0xd73),
+        @(0xddf,0xde3), @(0x57b4,0x57b7))
+    for ($byteIndex = 0; $byteIndex -lt $originalBytes.Length; $byteIndex++) {
+        $allowed = $false
+        foreach ($range in $patchRanges) {
+            if ($byteIndex -ge $range[0] -and $byteIndex -lt $range[1]) { $allowed = $true; break }
+        }
+        if ($allowed) { continue }
+        if ($newBytes[$byteIndex] -ne $originalBytes[$byteIndex]) {
+            throw ('Unexpected original-code change at file offset {0:X4}.' -f $byteIndex)
+        }
+    }
+
+    $loaderBytes = [System.IO.File]::ReadAllBytes($originalLoaderPath)
+    if ([BitConverter]::ToString($loaderBytes[0xbf9..0xbfb]) -ne 'E9-04-02') {
+        throw 'The original intro jump was not found.'
+    }
+    $loaderBytes[0xbfa] = 0
+    $loaderBytes[0xbfb] = 0
+    Move-Item -LiteralPath $newPath -Destination $activePath -Force
+    [System.IO.File]::WriteAllBytes($loaderPath, $loaderBytes)
+    Write-Output ('Built MAIN.PTL: {0} bytes; MARBLE.COM intro removed; originals in ORIGINAL.' -f $newBytes.Length)
+    Write-Output 'MARBLE /C: composite; /T: Tandy. Keypad P1; Pause key. Default: 32 updates/sec.'
+}
+finally {
+    Pop-Location
+}

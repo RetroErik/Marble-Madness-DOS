@@ -1,0 +1,39 @@
+name: Validate v4 and build downloads
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install build and CPU-test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nasm
+          python -m pip install unicorn==2.1.4
+      - name: Rebuild the actual patch and compare bytes
+        run: |
+          nasm -f bin -w+all -Werror -o MAIN.BUILT -l CGAOPT.LST CGAOPT.ASM
+          cmp MAIN.BUILT MAIN.PTL
+      - name: Execute 16-bit CPU checks
+        run: python TESTS/VERIFY.PY
+      - name: Build and verify all download packages
+        run: python tools/release.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: marble-madness-v4-downloads
+          path: dist/*
+          if-no-files-found: error

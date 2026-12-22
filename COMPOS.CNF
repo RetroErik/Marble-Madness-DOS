@@ -1,0 +1,11 @@
+# Retro Erik using Codex
+# DOSBox Staging profile for Marble Madness composite output.
+# Classic DOSBox 0.74-3 cannot decode this game's mode-4 composite signal.
+[dosbox]
+machine=cga
+
+[composite]
+composite=on
+
+[cpu]
+cpu_cycles=10000

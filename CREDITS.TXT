@@ -1,0 +1,14 @@
+MARBLE MADNESS DOS - RETRO ERIK PATCH V4
+======================================
+
+Original game credits:
+  Atari Games / Electronic Arts
+  W. Harvey and J. Nitchals
+
+Patch and documentation:
+  Retro Erik using Codex
+  https://www.youtube.com/@RetroErik
+
+The patch adds startup options, menu and input improvements, and
+hardware-timed pacing. Original game content retains its existing rights.
+See LICENSE.TXT and README.TXT.

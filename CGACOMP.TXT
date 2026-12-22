@@ -1,0 +1,212 @@
+MARBLE MADNESS - BINARY FINDINGS AND USABILITY PATCH v4
+====================================================
+
+Retro Erik using Codex
+https://www.youtube.com/@RetroErik
+
+RELEASE AND BACKUPS
+-------------------
+Findings apply to the original files in ORIGINAL. Runtime addresses assume
+a COM loaded at 0100h. Subtract 0100h to obtain a game file offset.
+Original MAIN.PTL: 41,216 bytes, SHA-256:
+47B7773E66E9862A31711C66FD3EEA9E94D395393C284D8FDED04D027FFF2B75
+Original MARBLE.COM: 20,096 bytes, SHA-256:
+6E1C0C892A0F0BD3D0B0232362D396F6C0C4572394160DF7B44036E8F3695940
+
+V4 STATIC CHANGES
+-----------------
+MAIN.PTL file offsets and replacement lengths:
+
+  0038h       3   Jump to startup argument parser.
+  0500h      13   Wrap PIT channel-0 setup; mode 2, period FF00h.
+  06BFh       3   Apply /T after the original hardware detection.
+  06DEh       3   Remove automatic startup joystick calibration.
+  0705h       3   Wrap next-level music initialization.
+  0708h       3   Pace updates before original input.
+  0718h       3   Pace the second XT/Tandy input/physics update.
+  0817h       4   Decode Pause sequence after keyboard acknowledge.
+  0907h       3   Jump from original selector into the full-screen menu.
+  097Fh       3   Wrap music initialization after player selection.
+  0D1Ch       3   Replace original Esc pause sample with escape_check.
+  0D44h       3   Clear pause request and reset pacing after resume.
+  0D70h       3   Combine Left Shift and numeric keypad 0 for boost.
+  0DDFh       4   Combine letter and keypad direction states.
+  57B4h       3   Call the new menu renderer instead of old inline text.
+  A100h onwards   Appended routines, strings, state, and pixel table.
+
+The active image is 43,635 bytes. Appended code ends below runtime AC00h,
+where the game loads its external data/interface. All other original
+MAIN.PTL offsets are unchanged. No .PIC file is modified.
+
+MARBLE.COM remains 20,096 bytes. At runtime 0CF9h (file 0BF9h), its old
+jump to the PTL intro at 0F00h now goes directly to normal initialization
+at 0CFCh. Only displacement bytes 0BFAh and 0BFBh change. Existing DOS
+EXEC and command-tail forwarding remain in use. Originals stay unchanged.
+
+ORIGINAL COMPOSITE AND CALIBRATION
+----------------------------------
+The keyboard ISR at 0900h uses table 0982h: C scan 2Eh gives ASCII 43h,
+J scan 24h gives ASCII 4Ah, and Esc scan 01h gives ASCII 1Bh. Shift does
+not give C/J separate actions. Key flags at 087Fh+scan are 00h when down
+and FFh when up. The last decoded key is queued at 08FFh.
+
+The original C handler is:
+
+  0AA0  A0 FF 06       mov al,[06FFh]
+  0AA3  84 C0          test al,al
+  0AA5  34 FF          xor al,0FFh
+  0AA7  A2 FF 06       mov [06FFh],al
+  0AAA  E9 17 FD       jmp 07C4h
+
+Thus C toggles the composite flag, then restarts startup. Startup calls
+calibration at 07DEh. J's original branch goes directly to calibration at
+0AAFh. This explains the unwanted calibration following original C.
+The machine reset at 076Eh preserves 06FFh. Calibration prints at 0AD0h,
+probes port 0201h, and includes waits for 25 BIOS ticks per retry.
+
+The original video function starts at 065Ch:
+
+  067E  F6 06 FF 06 FF test byte [06FFh],0FFh
+  0683  74 02          jz 0687h
+  0685  B0 04          mov al,04h
+  0687  CD 10          int 10h
+
+AH=0. Composite forces BIOS mode 04h and its CGA colour-burst signal.
+Default modes at 0703h, for levels 1 through 6:
+  05 05 04 05 04 05
+Composite modes:
+  04 04 04 04 04 04
+Port 03D9h palettes selected by the original routine:
+  Default, table 0709h:    20 20 10 00 20 10
+  Composite, table 070Fh:  20 20 10 20 20 00
+
+V4 INPUT, MENU AND EXIT
+-----------------------
+/C sets 06FFh before initialization. /T sets 0700h and 0701h to FFh after
+each original machine-detection pass; this enables the existing Tandy
+palette and sound paths. 0702h remains the original AT detection flag.
+/U bypasses the added frame wait. All switches are case-insensitive and
+can be combined once each. /? alone
+shows help. Invalid or duplicate options return DOS error level 2.
+
+The replacement selector at 0A07h waits in a full-screen input loop. C
+waits for release, toggles 06FFh, applies 065Ch, and redraws. J waits for
+release and calls the unchanged calibration routine at 0AAFh. Neither
+startup nor C calibrates. Selecting 1/2 restores video and the three-row
+game text area before joining the original player path at 0A63h.
+
+The menu uses the original font, a nibble expansion table for a 2x title,
+a title shadow, bright CGA palette 30h, cyan separators and the requested
+credit, Retro Erik using Codex. The original attract-screen drawing is
+completed before the final menu redraw, then blocked by the input loop.
+Starting the game restores its original palette through video setup.
+
+Original input at 0E1Ch polls the Esc key before its pause loop. The new
+hook detects a queued Esc or a held key, waits for release and clears the
+queue. From a race or name prompt it restores the original entry stack,
+loads level 1 and reinitializes the menu. It preserves the composite flag
+and joystick calibration. At the menu it restores the saved keyboard and
+INT 1Ch vectors, normal PIT setup and video mode 3, then exits via DOS.
+The original loader performs its normal cleanup afterwards.
+
+Esc now abandons a race; the original Esc pause action is replaced.
+One press returns to the menu. A separate press at the menu exits to DOS.
+
+The new keyboard decoder handles Pause's E1 1D 45 E1 9D C5 sequence.
+The IRQ acknowledges every byte but excludes the five trailing bytes
+from ordinary key handling, preserving real Ctrl and Num Lock states.
+Pause sets a pending request and a nonzero queue marker. Outside the
+menu, the input hook joins the original common pause body at 0E2Dh.
+That body mutes sound and waits for another key. Pause again or any key
+resumes; the new resume hook clears the pending request and pacing
+baseline, then rechecks Esc before completing original input handling.
+
+Player 1's scan keys Q/W/E/A/S/D/Z/X/C are combined with keypad scans
+47/48/49/4B/4C/4D/4F/50/51. The original direction sampler at 0EDFh
+reads either held key as pressed, without modifying either key's state.
+This retains both layouts and simultaneous holding/releasing. Player
+2's keys are unchanged. Left Shift is likewise combined with keypad 0,
+scan 52h. The keypad uses raw scans, so Num Lock does not affect it.
+
+V4 SPEED LIMIT
+---------------
+Original countdown routine 08C04h increments 432Fh and masks with 1Fh.
+It decrements remaining time once per 32 game updates. The added limiter
+therefore targets approximately 32 updates per real second, using 37,287
+PIT input clocks per update at approximately 1.193182 MHz.
+
+Original main setup at 0600h uses period FF00h. The loaded sound module
+switches to period 5000h through AC2Eh; the first-level implementation
+sets that timer at C0F2h. Both IRQ rates are retained. Wrappers use PIT
+mode 2 for a linear down-counter and invalidate the old pacing baseline.
+Music therefore retains its interrupt frequency.
+
+The limiter latches PIT channel 0 (OUT 43h,00h; two INs from 40h), reading
+BIOS tick low word 0040:006Ch around the latch and retrying on a tick change.
+It calculates a 32-bit elapsed count:
+
+  tick_difference * current_period + previous_counter - current_counter
+
+Pending-IRQ counter wrap is resampled. Registers and flags are restored
+before the original input routine. This uses 8086 instructions and the
+8253-compatible latch, with no RDTSC or TSR. /U skips the added wait. A
+slow CPU can run below the target. No original physical PC was benchmarked;
+the target comes from the game's own countdown.
+
+The original outer loop calls input at 0808h and physics at 080Bh.
+When AT flag 0702h is clear, it repeats input at 0818h and physics at
+081Bh. Tandy takes this second path. V3 paced only 0808h, allowing two
+simulation updates per wait (measured 62.70-64.19 updates/sec in Staging).
+V4 paces both input calls, reaching 31.86 updates/sec on automatic Tandy
+and 32.19 with /T; CGA runs measured 31.94-32.00 updates/sec.
+No sound IRQ rate or original machine-detection flag is changed to fix it.
+
+DOSBOX COMPOSITE DISTINCTION
+----------------------------
+The flag and BIOS mode are game settings. NTSC decoding is performed by
+the connected display or emulator. Classic DOSBox 0.74-3 supports older
+640-based composite graphics, but lacks the 320-mode-4 decoder. It can show
+COMPOSITE SIGNAL: ON while still displaying RGBI pixel colours.
+
+Use DOSBox Staging with machine=cga and composite=on. COMPOS.CNF and the
+Windows RUNCOMP.BAT provide that setup. On physical CGA use its colour
+composite output and an NTSC-compatible display. The patch does not add
+artwork or establish that all 16 possible artifact colours are used.
+
+The user confirmed working composite output in 86Box 6.0 build 9001,
+with IBM CGA configured for a Composite display and MARBLE /C.
+
+Primary reference:
+https://www.dosbox-staging.org/releases/release-notes/0.75.0/
+
+VERIFICATION
+-------------
+TESTS/VERIFY.PY executes startup options, original video and countdown
+routines, and timing arithmetic in a 16-bit CPU emulator. It checks all
+six level modes/palettes, both PIT periods, deadlines, counter/tick wrap,
+long frames, the first frame, /U and preserved entry/register state.
+It also checks /T, all nine keypad mappings against the original keys,
+player 2, boost, the complete Pause IRQ sequence, pause/resume and Esc.
+
+TESTS/SMOKE.ASM runs the real launcher and game under DOSBox 0.74-3.
+It checks /C and /c, C twice, J only, help/invalid arguments, player
+selection, menu and race pacing, all six level loads, a held Esc returning
+to the menu, a separate Esc exiting, entry-stack balance and restoration
+of keyboard/timer vectors and text mode. It counts but skips the physical
+joystick calibration body. Game patches use no test-only breakpoints.
+
+TESTS/R5000.TXT and R50000.TXT contain hexadecimal timing fields. Menu
+49h/4Ah ticks for 128 intervals represent about four seconds. Race E9h/EAh
+ticks represent the same time at the faster music timer rate. The /c
+six-level case samples 32 intervals per level, approximately 3Ah ticks.
+levels=3F confirms all six levels were loaded and timed.
+
+TESTS/NTSC.PS1 separately runs DOSBox Staging 0.83.1 with its composite
+renderer. It verifies /C, actual mode changes on C, Esc from name entry,
+starting a new game, race speed, Esc to menu, then Esc to DOS. Its local
+API delivers queued keys without changing executable code in memory.
+The renderer reports 320x200 composite graphics mode 04h. See NTSC.TXT.
+
+These are short automated runs, not a full playthrough. Physical CGA/NTSC
+colour, joystick calibration with a real stick and physical-machine timing
+still need hardware testing. Original game rights remain with their owners.

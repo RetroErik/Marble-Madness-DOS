@@ -1,0 +1,41 @@
+name: Prepare v4 draft release
+
+on:
+  push:
+    tags: [v4]
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install build and CPU-test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nasm
+          python -m pip install unicorn==2.1.4
+      - name: Rebuild and verify
+        run: |
+          nasm -f bin -w+all -Werror -o MAIN.BUILT -l CGAOPT.LST CGAOPT.ASM
+          cmp MAIN.BUILT MAIN.PTL
+          python TESTS/VERIFY.PY
+          python tools/release.py
+      - name: Create a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Marble Madness DOS - Retro Erik Patch v4" \
+            --notes-file RELEASE_NOTES.md \
+            dist/MMADNESS-V4-FULL.ZIP \
+            dist/MMADNESS-V4-UPDATE.ZIP \
+            dist/MMADNESS-V4-SOURCE.ZIP \
+            dist/SHA256SUMS.TXT
