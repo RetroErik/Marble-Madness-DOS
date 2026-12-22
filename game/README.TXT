@@ -432,14 +432,6 @@ The original Tandy palette path uses blue obstacles and a red marble on the
 first level. In DOSBox, select machine=tandy and start with MARBLE /T.
 
 
-EARLIER V4 MENU
----------------
-
-
-EARLIER V5 MENU
----------------
-
-
 TESTING
 -------
 

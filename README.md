@@ -327,14 +327,6 @@ The original Tandy palette path uses blue obstacles and a red marble on the firs
 
 ![Marble Madness in Tandy mode, with blue obstacles and a red marble](Screenshots/Tandy%20mode.png)
 
-### Earlier v4 menu
-
-![Preserved v4 menu screenshot supplied by Retro Erik](Screenshots/Menu.png)
-
-### Earlier v5 menu
-
-![Preserved v5 VGA menu before the audio selector](Screenshots/VGA%20menu%20v5.png)
-
 ## Testing
 
 | Check | Coverage |
