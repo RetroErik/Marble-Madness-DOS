@@ -1,4 +1,4 @@
-; Marble Madness usability, video palette and speed patch, revision 5.
+; Marble Madness usability, video, audio and speed patch, revision 6.
 ; Retro Erik using Codex
 ; https://www.youtube.com/@RetroErik
 bits 16
@@ -21,6 +21,33 @@ keep_to 038h
 keep_to 0500h
     call menu_timer
     times 10 nop                ; Replace the original 13-byte PIT setup.
+keep_to 0525h
+    call mute_psg
+    jmp short G(0635h)
+mute_psg:
+    mov al, 09fh
+.voice:
+    call psg_out
+    add al, 20h
+    jnc .voice                  ; 9Fh, BFh, DFh, FFh silence all four voices.
+    ret
+keep_to 0540h
+    mov byte [063fh], 0ffh
+    call mute_psg
+    in al, 61h
+    and al, 0fch
+    out 61h, al
+    ret
+psg_out:
+    push dx
+    mov dx, 00c0h               ; /S selects C0h, 1E0h, or PicoMEM's 2C0h.
+    out dx, al
+    pop dx
+    ret
+psg_envelope:
+    call psg_out
+    mov si, dx                  ; Replay the original instruction after OUT.
+    ret
 keep_to 05a3h
     call video_palette          ; Original OUT and Tandy flag load, plus DAC colours.
     nop
@@ -37,6 +64,15 @@ keep_to 0718h
 keep_to 0817h
     jmp near keyboard_decode    ; Raw scan byte, after keyboard acknowledge.
     nop
+keep_to 0837h
+    call request_f2             ; Replace the old calibration-reset shortcut.
+    times 2 nop
+keep_to 0872h
+    mov byte [P(audio_request)], 2
+    mov byte [08ffh], 0ch       ; F3 wakes Pause; main-thread work is deferred.
+    jmp near G(0950h)
+keep_to 08beh
+    db 0bh, 0ch, 0ffh          ; F2=audio request, F3=mute, F4=unused.
 keep_to 0907h
     jmp near menu_loop
 ; The old selector is bypassed by menu_loop. Keep its player-start tail.
@@ -86,10 +122,51 @@ detect_video:
 keep_to 0963h
 keep_to 097fh
     call music_setup
+keep_to 0988h
+; The old C/J selector branches are bypassed. Keep calibration at 0AAFh.
+request_f2:
+    mov byte [P(audio_request)], 1
+    mov byte [08ffh], 0bh
+    ret
+silence_audio:
+    pushf
+    push ax
+    mov al, [063fh]
+    push ax
+    call G(0640h)
+    pop ax
+    mov [063fh], al             ; Stop notes while retaining the chosen mute state.
+    pop ax
+    popf
+    ret
+audio_mode db 0                ; 0: PC speaker; 1: Tandy; 2: all audio off.
+audio_device db 0ffh            ; Last active driver; FFh until first detection.
+audio_request db 0              ; IRQ request: 1=F2 cycle, 2=F3 mute/restore.
+audio_dirty db 0
+psg_pitch:
+    call psg_out
+    mov al, [0000h]             ; Per-level channel operand, filled by route_audio.
+    ret
+keep_to 09afh
 keep_to 0d1ch
     call escape_check           ; Replace the original pause-key sample.
+keep_to 0d26h
+psg_high:
+    shr ax, 1                   ; Keep the noise-channel jump to MOV BH,0 intact.
+    call psg_out
+    ret
 keep_to 0d44h
     jmp near pause_resumed
+; The old Esc-only fallback is bypassed by escape_check and pause_resumed.
+psg_sites dw 0cf11h,0cae3h,0cc99h,0cae9h,0c7ech,0cbe3h
+patch_psg_out:
+    mov byte [bx], 0e8h
+    sub ax, bx
+    sub ax, 3
+    mov [bx+1], ax
+    mov byte [bx+3], 90h
+    ret
+keep_to 0d66h
 keep_to 0d70h
     call keypad_turbo
 keep_to 0ddfh
@@ -108,6 +185,24 @@ rgb_colours:
     db 42,0,0,    42,0,42,   42,21,0,   42,42,42
     db 21,21,21,  21,21,63,  21,63,21,  21,63,63
     db 63,21,21,  63,21,63,  63,63,21,  63,63,63
+draw_audio:
+    call G(0439h)
+    db '   F2 AUDIO: ', 0
+    cmp byte [P(audio_mode)], 0
+    je .speaker
+    cmp byte [P(audio_mode)], 1
+    je .tandy
+    call G(0439h)
+    db 'OFF', 0
+    ret
+.speaker:
+    call G(0439h)
+    db 'PC SPEAKER', 0
+    ret
+.tandy:
+    call G(0439h)
+    db 'TANDY', 0
+    ret
 keep_to 0583fh
 keep_to 0a100h
 
@@ -121,7 +216,7 @@ parse_command_line:
     push di
     cld
     xor bx, bx                  ; BL composite; BH uncapped.
-    xor di, di                  ; C=1, U=2, help=4, T=8, P=16 (Tandy colours).
+    xor di, di                  ; C=1, U=2, help=4, T=8, P=16, S=32 (PSG port).
     xor cx, cx
     mov cl, [80h]
     mov si, 81h
@@ -149,6 +244,8 @@ parse_command_line:
     je .tandy
     cmp al, 'P'
     je .palette
+    cmp al, 'S'
+    je .sound_port
     cmp al, 'U'
     jne invalid_arguments
     test di, 2
@@ -171,6 +268,38 @@ parse_command_line:
     test di, 16
     jnz invalid_arguments
     or di, 16
+    jmp .delimiter
+.sound_port:
+    test di, 32
+    jnz invalid_arguments
+    or di, 32
+    cmp cx, 3
+    jb invalid_arguments
+    lodsb
+    dec cx
+    cmp al, ':'
+    jne invalid_arguments
+    lodsw
+    sub cx, 2
+    and ax, 0dfdfh
+    mov dx, 00c0h
+    cmp ax, ('C0' & 0dfdfh)
+    je .port_done
+    mov dx, 01e0h
+    cmp ax, ('1E' & 0dfdfh)
+    je .port_zero
+    mov dx, 02c0h
+    cmp ax, ('2C' & 0dfdfh)
+    jne invalid_arguments
+.port_zero:
+    test cx, cx
+    jz invalid_arguments
+    lodsb
+    dec cx
+    cmp al, '0'
+    jne invalid_arguments
+.port_done:
+    mov [P(psg_out)+2], dx
     jmp .delimiter
 .help:
     test di, di
@@ -226,6 +355,7 @@ machine_override:
     mov word [0700h], 0ffffh    ; Original Tandy video and sound flags.
 .detect:
     call detect_video
+    call audio_init
     popf
     mov ax, 0                   ; Original detection's final instruction.
     ret
@@ -247,6 +377,16 @@ keyboard_decode:
     je .ignore
     test al, al
     js .release
+    cmp al, 3ch
+    je .function_key
+    cmp al, 3dh
+    jne .make
+.function_key:
+    mov bl, al
+    xor bh, bh
+    cmp byte [bx+087fh], 0      ; Ignore F2/F3 typematic until its break code.
+    je .ignore
+.make:
     jmp near G(091bh)
 .release:
     jmp near G(0945h)
@@ -293,6 +433,11 @@ menu_loop:
 menu_poll:
     mov byte [0406h], 0
     call frame_input
+    cmp byte [P(audio_dirty)], 0
+    je .key
+    mov byte [P(audio_dirty)], 0
+    call G(058a3h)
+.key:
     mov al, [0406h]
     cmp al, '1'
     je .one
@@ -363,7 +508,7 @@ escape_check:
     call key_release
     cmp byte [P(in_menu)], 0
     jne quit_game
-    call G(0640h)
+    call silence_audio
     mov sp, [P(entry_sp)]       ; Discard nested game/name-input call frames.
     mov byte [0406h], 0
     mov byte [02697h], 0
@@ -410,11 +555,14 @@ draw_menu:
     out dx, al
     call apply_palette
     mov byte [041ch], 1
+    call draw_border
     call G(0439h)
-    db ' +------------------------------------+', 13, 13, 13, 13
+    db 13, 13, 13, 13
     db '         THE CLASSIC MARBLE RACE', 13
-    db ' +------------------------------------+', 13, 13, 0
+    db 0
+    call draw_border
     call G(0439h)
+    db 13, 13
     db '   1  ONE PLAYER       2  TWO PLAYERS', 13, 13
     db '   C  CGA COMPOSITE OPTION: ', 0
     cmp byte [COMPOSITE_FLAG], 0
@@ -461,10 +609,13 @@ draw_menu:
     db 'CGA', 0
 .video_done:
     call G(0439h)
+    db 13, '   ESC RETURN TO MENU / EXIT TO DOS', 13, 0
+    call draw_audio
+    call G(0439h)
+    db 13, 0
+    call draw_border
+    call G(0439h)
     db 13
-    db '   ESC  EXIT TO DOS', 13
-    db '        FROM A RACE: RETURN TO MENU', 13
-    db ' +------------------------------------+', 13
     db '   SPEED: ', 0
     cmp byte [P(uncapped)], 0
     jne .fast
@@ -478,14 +629,16 @@ draw_menu:
     call G(0439h)
     db 13, '   P1: QWE/ASD/ZXC OR NUMERIC KEYPAD', 13
     db '   PAUSE: PAUSE/RESUME  0/SHIFT: BOOST', 13
-    db '   STARTUP: /C COMPOSITE /P PALETTE', 13
+    db '   /C COMPOSITE /P PALETTE  F3 SOUND', 13
     db '         Retro Erik using Codex', 13
-    db '            USABILITY PATCH v5', 13, 0
+    db '            USABILITY PATCH v6', 13, 0
+    call draw_border
     call G(0439h)
-    db ' +------------------------------------+', 13
+    db 13
     db '     Game: W. Harvey / J. Nitchals', 13
     db '    Atari Games / Electronic Arts', 13
-    db ' +------------------------------------+', 0
+    db 0
+    call draw_border
     mov ax, 0b800h
     mov es, ax
     mov ax, 5555h
@@ -522,6 +675,11 @@ tint_rows:
     and [es:di+2000h], ax
     add di, 2
     loop tint_rows
+    ret
+
+draw_border:
+    call G(0439h)
+    db ' +------------------------------------+', 0
     ret
 
 draw_title:
@@ -688,6 +846,7 @@ menu_timer:
     ret
 
 music_setup:
+    call route_audio
     call G(0ac2eh)
     ; The sound module changes channel 0 to period 5000h. Retain its IRQ
     ; rate, use a linear mode-2 counter, and restart the pacing baseline.
@@ -706,6 +865,98 @@ music_setup:
     popf
     ret
 
+route_audio:
+    push ax
+    push bx
+    push si
+    xor bx, bx
+    mov bl, [0418h]
+    dec bx
+    shl bx, 1
+    mov si, [bx+P(psg_sites)]
+    cmp word [si], 0c0e6h
+    jne .done                   ; The current loaded module is already routed.
+    mov bx, si
+    mov ax, P(psg_envelope)
+    call patch_psg_out
+    lea bx, [si+01c8h]
+    mov ax, [bx+3]
+    mov [P(psg_pitch)+4], ax
+    mov ax, P(psg_pitch)
+    call patch_psg_out
+    mov byte [bx+4], 90h
+    lea bx, [si+01d9h]           ; Replace the final SHR plus OUT, not MOV BH,0.
+    mov ax, P(psg_high)
+    call patch_psg_out
+.done:
+    pop si
+    pop bx
+    pop ax
+    ret
+
+audio_init:
+    mov al, [0701h]
+    cmp byte [P(audio_device)], 0ffh
+    jne .restore
+    neg al                      ; Default: native Tandy=1, other adapters=0.
+    mov [P(audio_device)], al
+    mov [P(audio_mode)], al
+.restore:
+    mov al, [P(audio_device)]
+    neg al
+    mov [0701h], al
+    cmp byte [P(audio_mode)], 2
+    jne .done
+    mov byte [063fh], 0ffh
+.done:
+    ret
+
+audio_poll:
+    cmp byte [P(audio_request)], 0
+    je .done
+    call silence_audio
+    xor cx, cx                  ; Reinitialize music only when changing drivers.
+    mov al, [P(audio_mode)]
+    cmp byte [P(audio_request)], 2
+    je .toggle
+    inc al
+    cmp al, 3
+    jb .select
+    xor al, al
+    jmp .select
+.toggle:
+    cmp al, 2
+    je .restore
+    mov al, 2
+    jmp .select
+.restore:
+    mov al, [P(audio_device)]
+.select:
+    mov [P(audio_mode)], al
+    cmp al, 2
+    je .off
+    cmp al, [P(audio_device)]
+    je .device
+    inc cl
+.device:
+    mov [P(audio_device)], al
+    neg al
+    mov [0701h], al
+    mov byte [063fh], 0
+    jmp .changed
+.off:
+    mov byte [063fh], 0ffh
+.changed:
+    mov byte [P(audio_request)], 0
+    mov byte [P(audio_dirty)], 1
+    test cl, cl
+    jz .done
+    cmp byte [P(in_menu)], 0
+    jne .done
+    call music_setup
+.done:
+    ret
+
 frame_input:
     pushf
     push ax
@@ -719,6 +970,7 @@ frame_input:
     push es
     push cs
     pop ds
+    call audio_poll
     cmp byte [P(uncapped)], 0
     jne .done
     mov ax, 40h
@@ -789,12 +1041,9 @@ palette_control db 0
 pixel_colours times 4 db 0
 
 usage_text:
-    db 13, 10, 'Marble Madness - usability patch v5', 13, 10
-    db 'Usage: MARBLE [/C] [/T] [/P] [/U]  or  MARBLE /?', 13, 10
-    db '/C Composite /T Tandy hardware /P VGA/MCGA Tandy colours', 13, 10
-    db '/U Uncapped; default 32 updates/sec.', 13, 10
-    db 'C composite; P colours; J joystick. See menu for controls.', 13, 10
-    db 'Esc: race -> menu -> DOS. Pause pauses.', 13, 10
+    db 13, 10, 'Marble Madness v6', 13, 10
+    db 'Usage: MARBLE [/C] [/T] [/P] [/U] [/S:port]', 13, 10
+    db 'F2 audio; F3 mute; PSG C0/1E0/2C0.', 13, 10
     db 'Retro Erik using Codex', 13, 10
     db 'https://www.youtube.com/@RetroErik', 13, 10, '$'
 

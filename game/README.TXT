@@ -1,9 +1,10 @@
-MARBLE MADNESS DOS - RETRO ERIK PATCH V5
+MARBLE MADNESS DOS - RETRO ERIK PATCH V6
 ========================================
 
-Marble Madness for DOS, updated with correct CGA colours on VGA/MCGA, optional
-Tandy colours, composite startup, numeric keypad controls, a Pause key, a
-full-screen menu, and consistent game speed.
+Marble Madness for DOS, updated with independent graphics and audio choices,
+correct CGA colours on VGA/MCGA, optional Tandy colours, composite startup,
+numeric keypad controls, a Pause key, a full-screen menu, and consistent game
+speed.
 
 Retro Erik using Codex - YouTube: Retro Erik
 (https://www.youtube.com/@RetroErik)
@@ -12,7 +13,7 @@ Retro Erik using Codex - YouTube: Retro Erik
 OVERVIEW
 --------
 
-Download the complete DOS game ZIP (downloads/MMADNESS-V5-FULL.ZIP?raw=1)
+Download the complete DOS game ZIP (downloads/MMADNESS-V6-FULL.ZIP?raw=1)
 
 The complete download includes the patched programs, all six game data files,
 instructions, and original program backups. Extract it and run MARBLE. No
@@ -27,19 +28,28 @@ Platform: Real-mode DOS, DOSBox, or a DOS machine in 86Box
 Patch CPU target: 8086/8088-compatible instructions
 Graphics: CGA RGB/composite and native Tandy; corrected CGA or Tandy colours
   on VGA/MCGA
-Sound: Original PC speaker / Tandy sound paths; F3 toggles sound
-Default startup: Original RGB colours; automatic Tandy and VGA/MCGA detection
-Options: /C composite; /T force Tandy hardware; /P Tandy colours on VGA/MCGA;
-  /U uncapped speed
+Sound: F2: PC speaker / Tandy / Off; F3: mute or restore the last active
+  driver
+Default startup: Automatic video detection; PC speaker on CGA/VGA/MCGA, Tandy
+  audio on native/forced Tandy
+Options: /C composite; /T Tandy hardware; /P Tandy colours on VGA/MCGA; /U
+  uncapped; /S:port Tandy sound port
 Game speed: Up to approximately 32 updates per second in CGA and Tandy
 Launcher: MARBLE.COM, 20,096 bytes
-Main program: MAIN.PTL, 43,751 bytes
+Main program: MAIN.PTL, 43,766 bytes
 Data: 1.PIC through 6.PIC, included in the complete download
 Backups: Exact original programs in game/ORIGINAL/ (ORIGINAL/ in the DOS ZIP)
 
 FEATURES
 --------
 
+- Cycle PC speaker, Tandy, and Off with F2 at the menu or during play,
+  independently of graphics.
+- Use Tandy sound with VGA/MCGA through PicoMEM or another compatible PSG
+  device.
+- Mute all music and sound effects with Off; F3 restores the last active audio
+  choice.
+- Read Esc navigation on one line: ESC RETURN TO MENU / EXIT TO DOS.
 - Display the original CGA palette correctly on VGA/MCGA, including red in
   mode 5.
 - Select the original Tandy colours on VGA/MCGA with MARBLE /P or P at the
@@ -65,7 +75,7 @@ QUICK START
 DOWNLOAD AND PLAY
 -----------------
 
-1. Download MMADNESS-V5-FULL.ZIP (downloads/MMADNESS-V5-FULL.ZIP?raw=1).
+1. Download MMADNESS-V6-FULL.ZIP (downloads/MMADNESS-V6-FULL.ZIP?raw=1).
 2. Extract the MMADNESS folder to your DOS machine or emulator's mounted
 drive.
 3. Change to that folder and start the game:
@@ -89,7 +99,37 @@ original Tandy colour selections on those adapters:
 
 Press P at the VGA/MCGA menu to switch between CGA RGB and Tandy colours. The
 choice remains active across levels and when returning to the menu. /P changes
-the palette; sound keeps the original PC speaker path.
+the palette; VGA/MCGA starts with PC speaker sound. Press F2 to select Tandy
+audio or Off separately.
+
+AUDIO AND PICOMEM
+-----------------
+
+F2 cycles PC Speaker -> Tandy -> Off. It works at the menu and during a race.
+Off mutes both music and sound effects. F3 mutes or restores the last active
+driver. Audio choices survive level changes and returning to the menu;
+changing drivers during play restarts the current tune.
+
+VGA/MCGA defaults to PC speaker, including when /P selects Tandy colours.
+Native Tandy hardware and /T default to Tandy audio. Tandy audio can also be
+selected with CGA or VGA graphics when a compatible sound device, such as
+PicoMEM, is present.
+
+For PicoMEM configured at C0h, run plain MARBLE, then press F2 once at the
+VGA/MCGA menu. The screen stays in VGA/MCGA with the chosen palette. The
+default Tandy sound port is C0h.
+
+To match a card configured at an alternative port:
+
+    MARBLE /S:1E0
+    MARBLE /S:2C0
+
+/S changes the Tandy sound port without changing graphics or the default audio
+choice. The supported ports are C0h, 1E0h, and 2C0h. Enable Tandy/SN76489
+emulation in PicoMEM and match the game's port to that setting. Current
+PicoMEM documentation lists 2C0h for PMINIT /TDY 1; the author's C0h setup
+uses the game default. See PicoMEM audio configuration
+(https://github.com/FreddyVRetro/ISA-PicoMEM/wiki/PicoMEM-Drivers).
 
 Press 1 or 2 at the menu. Keyboard play requires no joystick calibration. If
 you use a joystick, centre it and press J before selecting the player count.
@@ -110,21 +150,22 @@ contains project documentation and development folders.
 UPDATING AN EXISTING INSTALLATION
 ---------------------------------
 
-Exit the game, then replace both MARBLE.COM and MAIN.PTL from the v5 download.
+Exit the game, then replace both MARBLE.COM and MAIN.PTL from the v6 download.
 Keep all six .PIC files beside them. The separate update ZIP in a GitHub
 release is also suitable.
 
 If Windows copied files into a running DOSBox mount, use RESCAN or restart
-DOSBox. Check MARBLE /?: help and the menu must identify v5.
+DOSBox. Check MARBLE /?: help and the menu must identify v6.
 
 REQUIREMENTS AND BUILD TOOLS
 ----------------------------
 
 Playing requires DOS and compatible CGA, Tandy, VGA, or MCGA video
 hardware/emulation. Colour composite needs a CGA composite output and an
-NTSC-compatible display/decoder. /T needs Tandy-compatible hardware or
-emulation; /P selects Tandy colours on VGA/MCGA. Native CGA/Tandy adapters
-keep their original palette handling.
+NTSC-compatible display/decoder. /T needs Tandy-compatible graphics; /P
+selects Tandy colours on VGA/MCGA. Tandy audio needs native Tandy/PCjr sound
+or a compatible device/emulator at the selected port. Native CGA/Tandy
+adapters keep their original palette handling.
 
 Building the patch requires NASM. Packaging requires Python 3.10 or later.
 Those tools run on the modern host, not on the DOS machine.
@@ -151,18 +192,22 @@ USAGE EXAMPLES
     MARBLE          Original RGB colours; automatic adapter detection.
     MARBLE /C       Composite selected at startup.
     MARBLE /c       Lowercase switches also work.
-    MARBLE /T       Force Tandy video and sound paths.
+    MARBLE /T       Force Tandy graphics; default to Tandy audio.
     MARBLE /t       Lowercase Tandy switch.
     MARBLE /P       Tandy colours on VGA/MCGA; original PC speaker sound.
     MARBLE /p       Lowercase palette switch.
+    MARBLE /S:C0    Original Tandy sound port; the default.
+    MARBLE /S:1E0   Select a PSG device configured at 1E0h.
+    MARBLE /S:2C0   Select PicoMEM/PSG audio configured at 2C0h.
     MARBLE /T /C    Tandy paths with the original composite option.
     MARBLE /C /U    Composite, with the added speed limit disabled.
     MARBLE /?       Help and version information.
 
-/C, /T, /P, and /U can be combined in any order, once each. /P takes effect
-only on detected VGA/MCGA; /T selects actual Tandy hardware paths. Unknown or
-duplicate switches, or help combined with another option, return DOS error
-level 2. Help alone returns 0.
+/C, /T, /P, /U, and /S:port can be combined in any order, once each; switches
+and hexadecimal port letters are case-insensitive. /P takes effect only on
+detected VGA/MCGA; /T selects actual Tandy hardware paths. Unknown,
+incomplete, or duplicate switches, or help combined with another option,
+return DOS error level 2. Help alone returns 0.
 
 CONTROLS AND GRAPHICS
 ---------------------
@@ -176,7 +221,8 @@ Pause: Pause; Pause or another key resumes
 Esc during play or name entry: Return to the menu
 Esc at the menu: Exit to DOS
 Left Shift / keypad 0: Player 1 boost
-F3: Toggle sound
+F2: Cycle PC speaker, Tandy, and Off; independent of graphics
+F3: Mute or restore the last active audio driver
 
 Both player 1 layouts remain active. The keypad works with Num Lock on or off.
 The centre key, keypad 5, has the same action as S.
@@ -286,6 +332,13 @@ including the second XT/Tandy call. This corrects Tandy running approximately
 twice as fast in v3. A slow CPU can still run below the target; /U bypasses
 the wait.
 
+The audio selector uses the original sound driver flag separately from Tandy
+graphics. Keyboard interrupts queue F2/F3 requests; the game applies them
+outside the interrupt handler. The PSG bridge routes the original sound writes
+to the selected port, and the stored .PIC files remain unchanged. Six-level
+CPU tests compare PC speaker and Tandy output with the original driver,
+including all three supported ports and complete muting.
+
 New patch instructions target the 8086/8088. The original game and data remain
 specific to this supported release. The main program's original offsets are
 retained; appended code stays below its AC00h data/interface area. The loader
@@ -303,7 +356,7 @@ MMADNESS folder:
     COPY ORIGINAL\MAIN.PTL MAIN.PTL
 
 The complete ZIP includes these exact backups. Reinstall both patched programs
-to return to v5.
+to return to v6.
 
 PROJECT LAYOUT
 --------------
@@ -326,8 +379,18 @@ dist/: Generated full, update, and source release assets
 SCREENSHOTS
 -----------
 
-V5 VGA MENU
+V6 VGA MENU
 -----------
+
+VGA starts with PC speaker audio. F2 selects audio separately from the P
+colour option.
+
+
+VGA WITH TANDY AUDIO
+--------------------
+
+Press F2 once from the VGA default to use a compatible PSG device, such as
+PicoMEM. The video path and palette stay the same.
 
 
 VGA WITH CORRECTED CGA COLOURS
@@ -373,13 +436,17 @@ EARLIER V4 MENU
 ---------------
 
 
+EARLIER V5 MENU
+---------------
+
+
 TESTING
 -------
 
 Check: Coverage
 16-bit CPU execution: Command lines, preserved registers, VGA/MCGA detection,
-  all six CGA/Tandy palettes, bright menus, sound isolation, keypad, Pause,
-  countdown, and PIT pacing
+  all six palettes, keyboard F2/F3, sound-driver output equivalence on three
+  ports, mute/restore, keypad, Pause, and pacing
 DOSBox 0.74-3 VGA/SVGA: Actual DAC and attribute-register reads for all six
   levels and both colour/composite choices; normal launcher/game flow
 DOSBox-X 2026.12.01 MCGA: Actual MCGA DAC reads for 24 level/option
@@ -388,19 +455,20 @@ DOSBox 0.74-3 CGA: Real loader/game launch, menu routing, six-level loads,
   timing at 5,000 and 50,000 cycles, Esc and cleanup
 DOSBox 0.74-3 Tandy: Loader/game flow, six-level loads, and timing at 50,000
   cycles
-DOSBox Staging 0.83.1: VGA default and /P startup, P toggling, menu/race
-  persistence, 32 updates/second, Pause, and Esc; earlier CGA composite/Tandy
-  checks retained
+DOSBox Staging 0.83.1: VGA/native Tandy audio defaults; F2/F3 in menu and
+  race; VGA Tandy audio without Tandy graphics; /P isolation, 32
+  updates/second, Pause, and Esc
 Historical v4: 86Box 6.0 build 9001: Actual Composite/RGB output, C toggling,
   keypad 6 movement, Pause/resume, and Esc to menu/DOS
 
 These are focused functional checks, not complete playthroughs. Physical
-VGA/MCGA and CGA/NTSC output, real joystick calibration, and physical-machine
-timing still need hardware testing.
+PicoMEM audio, VGA/MCGA and CGA/NTSC output, real joystick calibration, and
+physical-machine timing still need hardware testing.
 
 After building the NASM listing, run the CPU checks:
 
     uv run --with unicorn==2.1.4 python TESTS/VERIFY.PY
+    uv run --with unicorn==2.1.4 python TESTS/AUDIO.PY
 
 The Windows integration runners require separately installed DOSBox
 executables:
@@ -411,6 +479,7 @@ executables:
     .\TESTS\RUN.PS1 -Cycles 50000 -Machine vgaonly
     .\TESTS\NTSC.PS1 -DosboxPath C:\path\to\dosbox-staging\dosbox.exe
     .\TESTS\NTSC.PS1 -Machine svga_s3 -TandyPalette -DosboxPath C:\path\to\dosbox-staging\dosbox.exe
+    .\TESTS\NTSC.PS1 -Machine svga_s3 -AudioChecks -SoundPort 1E0 -DosboxPath C:\path\to\dosbox-staging\dosbox.exe
 
 The palette probe executes the real video initializer and reads the emulated
 adapter's palette. It compares all six levels with the original CGA/Tandy
@@ -423,8 +492,8 @@ See the result files in TESTS/ and the 86Box report (TESTS/86BOX/RESULTS.TXT).
 Release packaging checks every supported runtime file, each ZIP's contents and
 CRCs, documentation links, and the complete download's checksum.
 
-The previous v4 full download (downloads/MMADNESS-V4-FULL.ZIP?raw=1) is
-preserved unchanged.
+The previous v5 full download (downloads/MMADNESS-V5-FULL.ZIP?raw=1) and v4
+full download (downloads/MMADNESS-V4-FULL.ZIP?raw=1) are preserved unchanged.
 
 CREDITS, LICENSING, AND CONTRIBUTIONS
 -------------------------------------

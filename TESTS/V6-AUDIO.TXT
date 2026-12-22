@@ -1,0 +1,38 @@
+PASS: native Tandy=False; default driver, all F2 choices, held-key filtering, F3 restore, joystick and graphics isolation, reset persistence.
+PASS: native Tandy=True; default driver, all F2 choices, held-key filtering, F3 restore, joystick and graphics isolation, reset persistence.
+PASS: level 1; PC speaker; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 1; PC speaker; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 1; PC speaker; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 1; Tandy; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 1; Tandy; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 1; Tandy; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 2; PC speaker; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 2; PC speaker; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 2; PC speaker; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 2; Tandy; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 2; Tandy; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 2; Tandy; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 3; PC speaker; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 3; PC speaker; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 3; PC speaker; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 3; Tandy; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 3; Tandy; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 3; Tandy; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 4; PC speaker; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 4; PC speaker; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 4; PC speaker; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 4; Tandy; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 4; Tandy; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 4; Tandy; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 5; PC speaker; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 5; PC speaker; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 5; PC speaker; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 5; Tandy; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 5; Tandy; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 5; Tandy; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 6; PC speaker; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 6; PC speaker; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 6; PC speaker; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 6; Tandy; port C0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 6; Tandy; port 1E0; original audio trace, mute and restore; no writes to other PSG ports.
+PASS: level 6; Tandy; port 2C0; original audio trace, mute and restore; no writes to other PSG ports.

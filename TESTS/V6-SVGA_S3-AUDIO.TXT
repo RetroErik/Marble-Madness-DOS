@@ -1,0 +1,9 @@
+PASS: DOSBox Staging machine=svga_s3; force Tandy=False.
+PASS: /C startup; C off/on changes the actual BIOS video mode.
+PASS: Esc abandons name entry; a new game starts successfully.
+PASS: Running race measured 32,48 updates/sec.
+PASS: Pause freezes the race; Pause resumes; Esc works while paused.
+PASS: Esc returns to menu; next Esc returns to DOS.
+This checks the emulator renderer path, not physical NTSC colour.
+PASS: audio default=0; F2 cycles both drivers/off in menu and race; F3 mute/restores; sound port=1E0.
+PASS: Tandy audio remains selected with graphics unchanged after Pause, Esc and menu return; output unmuted.

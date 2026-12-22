@@ -362,9 +362,9 @@ def palette_checks():
 
 def main():
     assert hashlib.sha256(ORIGINAL).hexdigest() == '47b7773e66e9862a31711c66fd3eea9e94d395393c284d8fded04d027fff2b75'
-    ranges = [(0x38,0x3b), (0x500,0x50d), (0x5a3,0x5a7), (0x6bf,0x6c2), (0x6de,0x6e1), (0x705,0x70b),
-              (0x718,0x71b), (0x817,0x81b), (0x907,0x963), (0x97f,0x982),
-              (0xd1c,0xd1f), (0xd44,0xd47), (0xd70,0xd73), (0xddf,0xde3), (0x57b4,0x583f)]
+    ranges = [(0x38,0x3b), (0x500,0x50d), (0x525,0x535), (0x540,0x55c), (0x5a3,0x5a7), (0x6bf,0x6c2), (0x6de,0x6e1), (0x705,0x70b),
+              (0x718,0x71b), (0x817,0x81b), (0x837,0x83c), (0x872,0x882), (0x8be,0x8c1), (0x907,0x963), (0x97f,0x982), (0x988,0x9af),
+              (0xd1c,0xd1f), (0xd26,0xd2d), (0xd44,0xd66), (0xd70,0xd73), (0xddf,0xde3), (0x57b4,0x583f)]
     for offset, value in enumerate(ORIGINAL):
         if not any(start <= offset < end for start, end in ranges):
             assert PATCHED[offset] == value, hex(offset)
@@ -373,7 +373,8 @@ def main():
 
     _, original_result = run_entry(ORIGINAL, b'')
     valid = [b'', b' ', b'\t', b'/c', b'/C', b' /c', b' /C  ', b'\t/c\t', b'/U', b'/u', b'/C /U', b' /u /c ',
-             b'/T', b'/t', b'/C /T', b'/t /U', b'/U /c /T', b'/P', b'/p', b'/P /C', b'/p /u', b'/P /T /U /C']
+             b'/T', b'/t', b'/C /T', b'/t /U', b'/U /c /T', b'/P', b'/p', b'/P /C', b'/p /u', b'/P /T /U /C',
+             b'/S:C0', b'/s:c0', b'/S:1E0', b'/s:1e0', b'/S:2C0', b'/p /s:2c0 /u /c', b'/T /S:1e0']
     for tail in valid:
         cpu, result = run_entry(PATCHED, tail)
         options = tail.upper().split()
@@ -383,13 +384,18 @@ def main():
         assert result['uncapped'] == (0xff if b'/U' in options else 0), tail
         assert bool(result['options'] & 8) == (b'/T' in options), tail
         assert bool(result['options'] & 16) == (b'/P' in options), tail
+        port_option=next((item for item in options if item.startswith(b'/S:')),None)
+        assert bool(result['options'] & 32)==(port_option is not None),tail
+        port=int(port_option[3:],16) if port_option else 0xc0
+        assert int.from_bytes(cpu.mem_read(BASE+symbol('psg_out')+2,2),'little')==port,tail
         assert bool(cpu.mem_read(BASE + symbol('tandy_colours'), 1)[0]) == (b'/P' in options), tail
         assert result['registers'] == original_result['registers'], tail
         assert result['output'] == b'', tail
     print(f'PASS: {len(valid)} valid command tails; original entry register state preserved')
 
     invalid = [b'/', b'c', b'/cat', b'/Cfoo', b'/C /C', b'/C /?', b'/? /C', b'/X', b'--c', b'/U /U', b'/U /?',
-               b'/T /t', b'/tandy', b'/T /?', b'/? /T', b'/P /p', b'/P /?', b'/palette', b'/c' + b'x' * 124]
+               b'/T /t', b'/tandy', b'/T /?', b'/? /T', b'/P /p', b'/P /?', b'/palette', b'/c' + b'x' * 124,
+               b'/S', b'/S:', b'/S:C', b'/S:0C0', b'/S:1E', b'/S:3C0', b'/S:C00', b'/S:2C00', b'/S:2C0 /S:C0', b'/S:C0 /?']
     for tail in invalid:
         _, result = run_entry(PATCHED, tail)
         assert not result['started'] and result['exit'] == 2, (tail, result)

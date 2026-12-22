@@ -4,7 +4,9 @@ param(
     [Parameter(Mandatory=$true)][string]$DosboxPath,
     [ValidateSet('cga','tandy','vgaonly','svga_s3')][string]$Machine = 'cga',
     [switch]$ForceTandy,
-    [switch]$TandyPalette
+    [switch]$TandyPalette,
+    [switch]$AudioChecks,
+    [ValidateSet('C0','1E0','2C0')][string]$SoundPort = 'C0'
 )
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
@@ -19,6 +21,7 @@ $menuFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8}
 $pauseFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+pause_request db').Groups[1].Value,16)+0x100
 $extraOption=if ($ForceTandy) { ' /T' } else { '' }
 if ($TandyPalette) { $extraOption += ' /P' }
+if ($AudioChecks) { $extraOption += ' /S:' + $SoundPort }
 $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $listener.Start()
 $port=$listener.LocalEndpoint.Port
@@ -37,6 +40,8 @@ cpu_cycles=10000
 composite=on
 [mixer]
 nosound=true
+[speaker]
+tandy=on
 [joystick]
 joysticktype=none
 [webserver]
@@ -108,6 +113,25 @@ try {
     Wait-Game 0x6ff 255
     Wait-Game 0x700 $(if ($Machine -eq 'tandy' -or $ForceTandy) { 255 } else { 0 })
     Wait-Mode 4
+    if ($AudioChecks) {
+        function Audio-Symbol([string]$Name) {
+            return [Convert]::ToInt32([regex]::Match($listing,('(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+'+$Name+' db')).Groups[1].Value,16)+0x100
+        }
+        $audioMode=Audio-Symbol 'audio_mode'
+        $audioDevice=Audio-Symbol 'audio_device'
+        $audioRequest=Audio-Symbol 'audio_request'
+        $initialAudio=if ($Machine -eq 'tandy' -or $ForceTandy) { 1 } else { 0 }
+        Wait-Game $audioMode $initialAudio
+        function Audio-Key([int]$Request,[int]$Expected) {
+            Invoke-RestMethod -Method Put -Uri "$api/memory/$script:gameSegment/$audioRequest" -ContentType 'application/octet-stream' -Body ([byte[]]@($Request)) -TimeoutSec 3 | Out-Null
+            Key $(if ($Request -eq 1) { 11 } else { 12 })
+            Wait-Game $audioMode $Expected
+            Wait-Game 0x63f $(if ($Expected -eq 2) { 255 } else { 0 })
+        }
+        for ($change=1; $change -le 3; $change++) { Audio-Key 1 (($initialAudio+$change)%3) }
+        Audio-Key 2 2
+        Audio-Key 2 $initialAudio
+    }
     if ($Machine -eq 'cga' -and -not $ForceTandy) {
         [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'WORK\MENU1.BIN'), (Read-Bytes '0xb8000' 16384))
     }
@@ -142,6 +166,18 @@ try {
     Key 27
     Wait-Game $menuFlag 1
     Enter-Race
+    if ($AudioChecks) {
+        # Exercise both drivers and mute while running, then leave Tandy audio
+        # selected so Esc tests its independence from VGA/Tandy graphics.
+        Audio-Key 1 (($initialAudio+1)%3)
+        Audio-Key 1 (($initialAudio+2)%3)
+        Audio-Key 1 $initialAudio
+        if ($initialAudio -eq 0) { Audio-Key 1 1 }
+        Audio-Key 2 2
+        Audio-Key 2 1
+        Wait-Game 0x701 255
+        Wait-Game 0x700 $(if ($Machine -eq 'tandy' -or $ForceTandy) { 255 } else { 0 })
+    }
     if ($Machine -in @('vgaonly','svga_s3')) {
         [IO.File]::WriteAllBytes((Join-Path $workRoot 'GAME.BIN'), (Read-Bytes '0xb8000' 16384))
         [IO.File]::WriteAllBytes((Join-Path $workRoot 'GAME.PAL'), (Read-Bytes "$script:gameSegment/$pixelColours" 4))
@@ -180,6 +216,16 @@ try {
     Wait-Game $pauseFlag 0
     Key 27
     Wait-Game $menuFlag 1
+    if ($AudioChecks) {
+        Wait-Game $audioMode 1
+        Wait-Game $audioDevice 1
+        Wait-Game 0x63f 0
+        if ($Machine -in @('vgaonly','svga_s3')) {
+            Start-Sleep -Milliseconds 750
+            [IO.File]::WriteAllBytes((Join-Path $workRoot 'MENU-V6.BIN'), (Read-Bytes '0xb8000' 16384))
+            [IO.File]::WriteAllBytes((Join-Path $workRoot 'MENU-V6.PAL'), (Read-Bytes "$script:gameSegment/$pixelColours" 4))
+        }
+    }
     if ((Read-Game 0x6ff) -ne $(if ($Machine -in @('vgaonly','svga_s3')) { 0 } else { 255 })) { throw 'Esc lost the composite option' }
     if ($Machine -in @('vgaonly','svga_s3')) { Wait-Game $colourFlag $(if ($TandyPalette) { 16 } else { 0 }) }
     Key 27
@@ -198,6 +244,12 @@ try {
     if ($Machine -in @('vgaonly','svga_s3')) {
         $resultName=if ($TandyPalette) { 'V5-VGA-P-LIVE.TXT' } else { 'V5-VGA-LIVE.TXT' }
         $results += 'PASS: automatic VGA detection; /P startup and P off/on; choice survives race/menu; Tandy sound stays disabled.'
+    }
+    if ($AudioChecks) {
+        $resultName='V6-'+$Machine.ToUpperInvariant()+'-AUDIO'+$(if ($TandyPalette) { '-P' } else { '' })+'.TXT'
+        $results=$results | Where-Object { $_ -notmatch 'Tandy sound stays disabled' }
+        $results += ('PASS: audio default={0}; F2 cycles both drivers/off in menu and race; F3 mute/restores; sound port={1}.' -f $initialAudio,$SoundPort)
+        $results += 'PASS: Tandy audio remains selected with graphics unchanged after Pause, Esc and menu return; output unmuted.'
     }
     [IO.File]::WriteAllLines((Join-Path $PSScriptRoot $resultName),$results,[Text.Encoding]::ASCII)
     $results | Write-Output

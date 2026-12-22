@@ -1,4 +1,4 @@
-name: Validate v5 and build downloads
+name: Validate v6 and build downloads
 
 on:
   push:
@@ -30,11 +30,13 @@ jobs:
           nasm -f bin -w+all -Werror -o build/MAIN.BUILT -l build/CGAOPT.LST src/CGAOPT.ASM
           cmp build/MAIN.BUILT game/MAIN.PTL
       - name: Execute 16-bit CPU checks
-        run: python TESTS/VERIFY.PY
+        run: |
+          python TESTS/VERIFY.PY
+          python TESTS/AUDIO.PY
       - name: Build and verify all download packages
         run: python tools/release.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: marble-madness-v5-downloads
+          name: marble-madness-v6-downloads
           path: dist/*
           if-no-files-found: error

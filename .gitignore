@@ -32,6 +32,11 @@ desktop.ini
 # Keep a reviewed set of tests and evidence; exclude work directories.
 /TESTS/*
 !/TESTS/VERIFY.PY
+!/TESTS/AUDIO.PY
+!/TESTS/V6-AUDIO.TXT
+!/TESTS/V6-SVGA_S3-AUDIO.TXT
+!/TESTS/V6-SVGA_S3-AUDIO-P.TXT
+!/TESTS/V6-TANDY-AUDIO.TXT
 !/TESTS/SMOKE.ASM
 !/TESTS/RUN.PS1
 !/TESTS/RENDER.PY
@@ -75,4 +80,5 @@ desktop.ini
 /downloads/*
 !/downloads/MMADNESS-V4-FULL.ZIP
 !/downloads/MMADNESS-V5-FULL.ZIP
+!/downloads/MMADNESS-V6-FULL.ZIP
 !/downloads/SHA256SUMS.TXT

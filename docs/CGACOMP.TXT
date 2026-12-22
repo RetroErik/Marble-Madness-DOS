@@ -1,4 +1,4 @@
-MARBLE MADNESS - BINARY FINDINGS AND USABILITY PATCH v5
+MARBLE MADNESS - BINARY FINDINGS AND USABILITY PATCH v6
 ====================================================
 
 Retro Erik using Codex
@@ -34,9 +34,8 @@ MAIN.PTL file offsets and replacement lengths:
   57B4h       3   Call the new menu renderer instead of old inline text.
   A100h onwards   Appended routines, strings, state, and pixel table.
 
-The v5 image is 43,751 bytes. Appended code ends below runtime AC00h,
-where the game loads its external data/interface. All other original
-MAIN.PTL offsets are unchanged. No .PIC file is modified.
+The v6 image is 43,766 bytes. Its end is ABF6h, ten bytes below AC00h,
+where the game loads its external data/interface. All original bytes outside the reviewed patch ranges are unchanged. No .PIC file is modified.
 
 MARBLE.COM remains 20,096 bytes. At runtime 0CF9h (file 0BF9h), its old
 jump to the PTL intro at 0F00h now goes directly to normal initialization
@@ -84,7 +83,7 @@ V5 VGA/MCGA PALETTES
 --------------------
 Plain MARBLE detects VGA/MCGA and reproduces the original CGA RGB colours.
 /P selects Tandy colours on those adapters. P at the menu toggles this
-choice; it survives levels and menu returns. Tandy sound is not enabled.
+choice; it survives levels and menu returns. Audio is chosen separately.
 On native CGA/Tandy, /P has no effect on the original video path.
 
 New original-file changes in addition to the retained v4 hooks:
@@ -124,11 +123,75 @@ References:
 https://stanislavs.org/helppc/int_10-1a.html
 https://www.pcjs.org/documents/books/mspl13/msdos/norton/
 
+V6 AUDIO SELECTION AND PSG PORT ROUTING
+---------------------------------------
+F2 cycles PC speaker (0), Tandy (1), and Off (2) on every video adapter.
+F3 mutes/restores the last active driver. Off mutes music and effects.
+Video flag 0700h and sound flag 0701h are independent. First detection
+selects Tandy audio only for native/forced Tandy; CGA/VGA/MCGA defaults to
+PC speaker, including /P. Later resets restore the user's audio choice.
+
+The IRQ handles make/break filtering and queues a request. audio_poll in
+frame_input applies it outside the IRQ, silences current notes, sets the
+sound flag/mute byte, and redraws the menu when needed. Changing drivers
+during a race restarts the level's tune; muting/restoring the same driver
+keeps its position. Esc stops notes without overwriting the stored mute
+choice. Audio selection survives level loads and return to the menu.
+
+F2 previously provided an alternate two-player key; 1 and 2 still start
+games. The scan translation now routes F2/F3 to requests and disables the
+old F4 calibration-reset shortcut. J remains the only calibration key.
+
+/S:C0 (default), /S:1E0, and /S:2C0 select the PSG I/O address. They are
+case-insensitive, combine once with other switches, and do not select an
+audio driver or video adapter. The user's PicoMEM is configured at C0h:
+plain MARBLE followed by F2 once on VGA uses that device. /T is not needed.
+Other PicoMEM settings must use a matching /S port. No PSG auto-detection
+is attempted: the SN76489 interface is write-only.
+
+New/extended original-file ranges, in addition to the retained v4/v5 hooks
+(the end of each range is exclusive, as in BUILD.PS1 and VERIFY.PY):
+  0525h..0535h  Initial PSG silence and shared four-voice mute helper.
+  0540h..055Ch  Original mute entry, variable-port OUT and envelope bridge.
+  0837h..083Ch  Queued F2 request in the old reset-key branch.
+  0872h..0882h  Queued F3 request in the original mute-key branch.
+  08BEh..08C1h  F2/F3/F4 scan translation.
+  0988h..09AFh  Bypassed C/J branches: request, silence, state, pitch bridge.
+  0D26h..0D2Dh  Bypassed Esc-special branch: high-pitch bridge.
+  0D44h..0D66h  Resume jump and bypassed fallback: PSG site table/helper.
+  57B4h..583Fh  Existing skipped menu text also holds the audio label.
+The repeated menu border strings now share one routine to save space.
+Esc fits on one row; the following row shows the current F2 audio choice.
+
+route_audio patches three output sites in the currently loaded sound
+module in RAM. It does not modify any stored .PIC file. The first PSG
+OUT addresses for levels 1..6 are CF11h, CAE3h, CC99h, CAE9h, C7ECh,
+and CBE3h. Sites at +1C8h and +1D9h complete each module's routing.
+The bridges replay the displaced MOV SI,DX, channel load, or SHR AX,1.
+The high-pitch replacement covers SHR plus OUT: the original noise-channel
+branch target, MOV BH,0 at +1DDh, remains intact. Repeated routing detects
+an already patched module; a newly loaded original level is routed again.
+The output helper preserves DX and flags and writes only the selected port.
+
+TESTS/AUDIO.PY executes the actual IRQ and both sound drivers for all six
+levels at all three ports. Each of 36 cases compares 180 INT 1Ch updates
+with the original driver's complete speaker/PSG trace, checks four-voice
+and speaker silence, runs 32 muted ticks, then verifies restored output.
+Two additional control cases check native/non-native defaults, held-key
+filtering, graphics/joystick isolation, F3 restore, and reset persistence.
+All 38 cases pass. Live Staging checks pass for VGA, VGA with /P, and
+native Tandy; see the V6-*-AUDIO*.TXT reports. Physical PicoMEM output
+still needs confirmation; emulator tests do not establish hardware audio.
+
+References:
+https://github.com/FreddyVRetro/ISA-PicoMEM/wiki/PicoMEM-Drivers
+https://github.com/FreddyVRetro/ISA-PicoMEM/wiki/PicoMEM-Audio
+
 V4 INPUT, MENU AND EXIT
 -----------------------
 /C sets 06FFh before initialization. /T sets 0700h and 0701h to FFh after
-each original machine-detection pass; this enables the existing Tandy
-palette and sound paths. 0702h remains the original AT detection flag.
+each original machine-detection pass. V6 then restores the selected sound
+driver independently; /T defaults to Tandy video and sound on first entry. 0702h remains the original AT detection flag.
 /U bypasses the added frame wait. All switches are case-insensitive and
 can be combined once each. /? alone
 shows help. Invalid or duplicate options return DOS error level 2.
@@ -229,7 +292,7 @@ game/ contains the complete runnable DOS installation and ORIGINAL backups.
 src/CGAOPT.ASM is assembled from the repository root by tools/BUILD.PS1.
 Generated assembly output and the listing stay in build/.
 tools/release.py packages game/ as the DOS-ready MMADNESS ZIP folder.
-Supporting project documents are in docs/; game bytes are unchanged.
+Supporting project documents are in docs/; original backups are unchanged.
 
 VERIFICATION
 -------------

@@ -1,4 +1,4 @@
-MARBLE MADNESS DOS - RETRO ERIK PATCH V5
+MARBLE MADNESS DOS - RETRO ERIK PATCH V6
 ======================================
 
 Original game credits:
@@ -10,6 +10,6 @@ Patch and documentation:
   https://www.youtube.com/@RetroErik
 
 The patch adds startup options, VGA/MCGA palette correction, menu and input
-improvements, and hardware-timed pacing. Original game content retains its
-existing rights.
+improvements, F2 audio selection, and hardware-timed pacing. Original game
+content retains its existing rights.
 See LICENSE.TXT and README.TXT.
