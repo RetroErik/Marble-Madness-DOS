@@ -1,5 +1,6 @@
 # Generated packages and listings; the README's complete download is tracked.
 /dist/
+/build/
 /*.ZIP
 /*.NEW
 /*.BUILT

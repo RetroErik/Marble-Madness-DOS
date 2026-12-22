@@ -29,7 +29,7 @@ This is an unofficial patch for the exact DOS release preserved in this reposito
 | Launcher | `MARBLE.COM`, 20,096 bytes |
 | Main program | `MAIN.PTL`, 43,635 bytes |
 | Data | `1.PIC` through `6.PIC`, included in the complete download |
-| Backups | Exact original programs in `ORIGINAL/` |
+| Backups | Exact original programs in `game/ORIGINAL/` (`ORIGINAL/` in the DOS ZIP) |
 
 ## Features
 
@@ -82,6 +82,8 @@ MARBLE.COM    MAIN.PTL
 
 The ZIP includes these files. The original data files are not additional downloads.
 
+If you cloned the repository instead, the complete runnable installation is in `game/`. Mount or copy that folder, then run `MARBLE` from it. The repository root contains project documentation and development folders.
+
 ### Updating an existing installation
 
 Exit the game, then replace both `MARBLE.COM` and `MAIN.PTL` from the v4 download. Keep all six `.PIC` files beside them. The separate update ZIP in a GitHub release is also suitable.
@@ -97,17 +99,18 @@ Building the patch requires NASM. Packaging requires Python 3.10 or later. Those
 From Windows PowerShell:
 
 ```text
-.\BUILD.PS1
+.\tools\BUILD.PS1
 python tools/release.py
 ```
 
 NASM can also rebuild the main program directly from the repository root:
 
 ```text
-nasm -f bin -w+all -Werror -o MAIN.BUILT -l CGAOPT.LST CGAOPT.ASM
+mkdir build
+nasm -f bin -w+all -Werror -o build/MAIN.BUILT -l build/CGAOPT.LST src/CGAOPT.ASM
 ```
 
-`BUILD.PS1` checks the exact originals before installing either program. `tools/release.py` checks the supported file hashes and produces the full, update, and source ZIPs in `dist/`. See [PUBLISH.md](PUBLISH.md) for the GitHub steps.
+`tools/BUILD.PS1` checks the exact originals before installing either program in `game/`. Temporary build files and the NASM listing go in `build/`. `tools/release.py` checks the supported file hashes and produces the full, update, and source ZIPs in `dist/`. See [the publishing guide](docs/PUBLISH.md) for the GitHub steps.
 
 ## Usage examples
 
@@ -146,7 +149,7 @@ A S D              4 5 6             K L ;
 Z X C              1 2 3             , . /
 ```
 
-Player 2's controls and original Shift behaviour are retained. The unchanged `MMADNESS.DOC` contains the original game guide; v4 replaces its Esc pause control with the Pause key. A dedicated Pause key requires an enhanced keyboard or equivalent emulator mapping.
+Player 2's controls and original Shift behaviour are retained. The unchanged [MMADNESS.DOC](game/MMADNESS.DOC) contains the original game guide; v4 replaces its Esc pause control with the Pause key. A dedicated Pause key requires an enhanced keyboard or equivalent emulator mapping.
 
 ### Composite and RGB are different connections
 
@@ -167,7 +170,7 @@ Connect the CGA card's colour composite RCA output to an NTSC-compatible display
 
 For RGB CGA, select `machine=cga`. For Tandy, select `machine=tandy`; automatic detection normally works, and `/T` can force the game path.
 
-For this game's 320x200 composite output, use [DOSBox Staging](https://www.dosbox-staging.org/) and the supplied `COMPOS.CNF`:
+For this game's 320x200 composite output, use [DOSBox Staging](https://www.dosbox-staging.org/) and the supplied `game/COMPOS.CNF` (`COMPOS.CNF` in the DOS ZIP):
 
 ```text
 [dosbox]
@@ -177,7 +180,7 @@ machine=cga
 composite=on
 ```
 
-The optional Windows helper starts it with that profile:
+The optional Windows helper starts it with that profile. Run this from `game/` or the extracted `MMADNESS` folder:
 
 ```text
 RUNCOMP "C:\path\to\dosbox-staging\dosbox.exe"
@@ -197,11 +200,11 @@ The composite option uses the original flag at `06FFh`, mode selection, and per-
 
 The countdown advances once per 32 simulation updates. The limiter uses approximately 37,287 PIT input clocks per update, accounting for the original `FF00h` menu period and `5000h` music period. Both input/update calls are paced, including the second XT/Tandy call. This corrects Tandy running approximately twice as fast in v3. A slow CPU can still run below the target; `/U` bypasses the wait.
 
-New patch instructions target the 8086/8088. The original game and data remain specific to this supported release. The main program's original offsets are retained; appended code stays below its `AC00h` data/interface area. The loader patch changes its opening-screen jump. Full binary notes are in [CGACOMP.TXT](CGACOMP.TXT), with sizes and SHA-256 hashes in [FILES.TXT](FILES.TXT).
+New patch instructions target the 8086/8088. The original game and data remain specific to this supported release. The main program's original offsets are retained; appended code stays below its `AC00h` data/interface area. The loader patch changes its opening-screen jump. Full binary notes are in [CGACOMP.TXT](docs/CGACOMP.TXT), with sizes and SHA-256 hashes in [FILES.TXT](game/FILES.TXT).
 
 ### Restore the originals
 
-After exiting the game:
+After exiting the game, run these commands from `game/` or the extracted `MMADNESS` folder:
 
 ```text
 COPY ORIGINAL\MARBLE.COM MARBLE.COM
@@ -214,19 +217,17 @@ The complete ZIP includes these exact backups. Reinstall both patched programs t
 
 | Path | Purpose |
 |------|---------|
-| `MARBLE.COM`, `MAIN.PTL`, `1.PIC` - `6.PIC` | Complete runtime files |
-| `ORIGINAL/` | Exact original program backups used by the build |
-| `CGAOPT.ASM` / `BUILD.PS1` | Patch source and validated build |
-| `COMPOS.CNF` / `RUNCOMP.BAT` | DOSBox Staging composite profile and helper |
-| `README.TXT`, `MMADNESS.DOC` | DOS-readable instructions and original guide |
-| `CGACOMP.TXT`, `FILES.TXT` | Technical notes and file hashes |
+| `game/` | Complete DOS installation: programs, six data files, DOS instructions, and optional composite helper |
+| `game/ORIGINAL/` | Exact original program backups used by the build and restore commands |
+| `src/` | 8086 NASM patch source |
+| `tools/` | Build, DOS README rendering, and release-packaging scripts |
+| `docs/` | Binary findings, publishing guide, and release notes |
 | `Screenshots/` | Menu, CGA RGB, composite, and Tandy screenshots |
 | `TESTS/` | CPU checks, DOS integration checks, and recorded results |
-| `tools/release.py` / `PACK.PS1` | Build and verify the download archives |
 | `downloads/` | Complete game ZIP linked above |
+| `build/` | Generated assembly output and listing; excluded from Git |
 | `dist/` | Generated full, update, and source release assets |
 | `.github/workflows/` | Validation and draft-release workflows |
-| `PUBLISH.md`, `RELEASE_NOTES.md` | Publication steps and ready release notes |
 
 ## Screenshots
 

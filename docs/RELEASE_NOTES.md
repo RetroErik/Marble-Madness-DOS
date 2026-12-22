@@ -29,4 +29,4 @@ CPU execution checks, DOSBox CGA/Tandy integration and six-level checks, DOSBox 
 
 Composite output needs a composite display/decoder and C enabled. C OFF uses mode 5 on the menu/first level, giving monochrome on a composite display. In DOSBox, `/T` selects the game path; `machine=tandy` selects the emulated hardware.
 
-Original game content retains its existing rights. See LICENSE.md / LICENSE.TXT. This release grants no new licence for the original game.
+Original game content retains its existing rights. See LICENSE.md in the repository or LICENSE.TXT in the DOS download. This release grants no new licence for the original game.

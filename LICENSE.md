@@ -16,4 +16,4 @@ The patch source, build scripts, tests, and documentation are supplied for inspe
 
 ## Screenshots and credits
 
-Screenshots show the original game with the patch applied. Original game artwork remains credited to its respective owners. See README.md and CREDITS.TXT for project credits.
+Screenshots show the original game with the patch applied. Original game artwork remains credited to its respective owners. See [README.md](README.md) and [CREDITS.TXT](game/CREDITS.TXT) for project credits.

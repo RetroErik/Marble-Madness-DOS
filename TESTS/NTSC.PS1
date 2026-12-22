@@ -6,13 +6,14 @@ param(
     [switch]$ForceTandy
 )
 $ErrorActionPreference='Stop'
-$gameRoot=Split-Path -Parent $PSScriptRoot
+$projectRoot=Split-Path -Parent $PSScriptRoot
+$gameRoot=Join-Path $projectRoot 'game'
 $workRoot=Join-Path $PSScriptRoot ('STAGE-' + $Machine.ToUpperInvariant())
 New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 foreach ($file in @('MARBLE.COM','MAIN.PTL','1.PIC','2.PIC','3.PIC','4.PIC','5.PIC','6.PIC')) {
     Copy-Item -LiteralPath (Join-Path $gameRoot $file) -Destination $workRoot
 }
-$listing=[IO.File]::ReadAllText((Join-Path $gameRoot 'CGAOPT.LST'))
+$listing=[IO.File]::ReadAllText((Join-Path $projectRoot 'build\CGAOPT.LST'))
 $menuFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+in_menu db').Groups[1].Value,16)+0x100
 $pauseFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+pause_request db').Groups[1].Value,16)+0x100
 $extraOption=if ($ForceTandy) { ' /T' } else { '' }

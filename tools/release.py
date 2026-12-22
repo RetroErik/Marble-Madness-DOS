@@ -7,11 +7,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 from pathlib import Path
+import posixpath
 import re
 import zipfile
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+GAME = ROOT / "game"
 VERSION = "4"
 STEM = f"MMADNESS-V{VERSION}"
 RUNTIME = ("MARBLE.COM", "MAIN.PTL", *(f"{n}.PIC" for n in range(1, 7)))
@@ -46,9 +48,10 @@ BOX_FILES = (
     "V4-RGB-ESC-6SEC.PNG", "V4-EXIT-TO-DOS.PNG",
 )
 SOURCE_FILES = tuple(sorted(set((
-    *FULL_FILES, ".gitignore", ".gitattributes", "README.md", "LICENSE.md",
-    "RELEASE_NOTES.md", "PUBLISH.md", "CGACOMP.TXT", "CGAOPT.ASM", "BUILD.PS1",
-    "DOCS.PS1", "PACK.PS1", "tools/release.py",
+    *("game/" + name for name in FULL_FILES),
+    ".gitignore", ".gitattributes", "README.md", "LICENSE.md",
+    "docs/RELEASE_NOTES.md", "docs/PUBLISH.md", "docs/CGACOMP.TXT", "src/CGAOPT.ASM",
+    "tools/BUILD.PS1", "tools/DOCS.PS1", "tools/PACK.PS1", "tools/release.py",
     ".github/workflows/ci.yml", ".github/workflows/release.yml",
     *("Screenshots/" + name for name in SCREENSHOTS),
     *("TESTS/" + name for name in TEST_FILES),
@@ -106,7 +109,7 @@ def manifest() -> bytes:
              "Complete download: both patched programs and all six .PIC data files.", "",
              "Bytes    SHA-256                                                           File"]
     for name in EXPECTED:
-        data = (ROOT / name).read_bytes()
+        data = (GAME / name).read_bytes()
         dos_name = name.replace("/", "\\")
         lines.append(f"{len(data):6}   {digest(data).upper()}   {dos_name}")
     lines.extend(("", "Retro Erik using Codex", "https://www.youtube.com/@RetroErik"))
@@ -115,16 +118,16 @@ def manifest() -> bytes:
 
 def verify_inputs() -> None:
     for name, expected in EXPECTED.items():
-        require(digest((ROOT / name).read_bytes()) == expected, f"Unsupported or changed game file: {name}")
+        require(digest((GAME / name).read_bytes()) == expected, f"Unsupported or changed game file: {name}")
     for name in ("R5000.TXT", "R50000.TXT", "R50000-TANDY.TXT"):
         lines = (ROOT / "TESTS" / name).read_text(encoding="ascii").splitlines()
         require(len(lines) == 6 and all(line.endswith(" PASS") for line in lines), f"Failed integration evidence: {name}")
     for name in ("LICENSE.TXT", "CREDITS.TXT", "README.TXT", "FILES.TXT"):
-        data = (ROOT / name).read_bytes()
+        data = (GAME / name).read_bytes()
         data.decode("cp437")
         require(b"\n" not in data.replace(b"\r\n", b""), f"DOS text must use CRLF: {name}")
-    require((ROOT / "README.TXT").read_bytes() == dos_readme(), "README.TXT is out of date")
-    require((ROOT / "FILES.TXT").read_bytes() == manifest(), "FILES.TXT is out of date")
+    require((GAME / "README.TXT").read_bytes() == dos_readme(), "game/README.TXT is out of date")
+    require((GAME / "FILES.TXT").read_bytes() == manifest(), "game/FILES.TXT is out of date")
 
 
 def source_bytes(name: str) -> bytes:
@@ -135,7 +138,7 @@ def source_bytes(name: str) -> bytes:
 
 
 def archive_bytes(name: str, source: bool) -> bytes:
-    return source_bytes(name) if source else (ROOT / name).read_bytes()
+    return source_bytes(name) if source else (GAME / name).read_bytes()
 
 
 def make_zip(target: Path, files: tuple[str, ...], prefix: str, *, source: bool = False) -> None:
@@ -164,13 +167,13 @@ def check_zip(target: Path, files: tuple[str, ...], prefix: str, *, source: bool
 
 def check_links() -> None:
     allowed = set(SOURCE_FILES)
-    for document in ("README.md", "LICENSE.md", "PUBLISH.md", "RELEASE_NOTES.md"):
+    for document in ("README.md", "LICENSE.md", "docs/PUBLISH.md", "docs/RELEASE_NOTES.md"):
         text = (ROOT / document).read_text(encoding="utf-8")
         for link in re.findall(r"!?\[[^\]]*\]\(([^)]+)\)", text):
             url = urlsplit(link)
             if url.scheme or not url.path:
                 continue
-            name = unquote(url.path)
+            name = posixpath.normpath(posixpath.join(posixpath.dirname(document), unquote(url.path)))
             require(name in allowed and (ROOT / name).is_file(), f"Broken or unpublished link in {document}: {name}")
     for name in SCREENSHOTS:
         require((ROOT / "Screenshots" / name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid screenshot: {name}")
@@ -197,11 +200,11 @@ def check_release() -> None:
 
 
 def build() -> None:
-    (ROOT / "README.TXT").write_bytes(dos_readme())
-    (ROOT / "FILES.TXT").write_bytes(manifest())
+    (GAME / "README.TXT").write_bytes(dos_readme())
+    (GAME / "FILES.TXT").write_bytes(manifest())
     for name in ("LICENSE.TXT", "CREDITS.TXT"):
-        text = (ROOT / name).read_text(encoding="cp437")
-        (ROOT / name).write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("cp437"))
+        text = (GAME / name).read_text(encoding="cp437")
+        (GAME / name).write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("cp437"))
     verify_inputs()
     full_name = f"{STEM}-FULL.ZIP"
     make_zip(ROOT / "downloads" / full_name, FULL_FILES, "MMADNESS/")

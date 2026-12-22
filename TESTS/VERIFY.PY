@@ -21,9 +21,9 @@ from unicorn.x86_const import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGINAL = (ROOT / 'ORIGINAL' / 'MAIN.PTL').read_bytes()
-PATCHED = (ROOT / 'MAIN.PTL').read_bytes()
-LISTING = (ROOT / 'CGAOPT.LST').read_text(encoding='utf-8')
+ORIGINAL = (ROOT / 'game' / 'ORIGINAL' / 'MAIN.PTL').read_bytes()
+PATCHED = (ROOT / 'game' / 'MAIN.PTL').read_bytes()
+LISTING = (ROOT / 'build' / 'CGAOPT.LST').read_text(encoding='utf-8')
 UNCAPPED = int(re.search(r'^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+uncapped db', LISTING, re.M).group(1), 16) + 0x100
 SEGMENT = 0x2000
 BASE = SEGMENT << 4

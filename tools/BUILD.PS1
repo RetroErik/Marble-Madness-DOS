@@ -3,12 +3,14 @@
 # Build the 8086 startup patch while retaining the exact original game.
 
 $ErrorActionPreference = 'Stop'
-$gameRoot = $PSScriptRoot
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$gameRoot = Join-Path $projectRoot 'game'
+$buildRoot = Join-Path $projectRoot 'build'
 $originalHash = '47B7773E66E9862A31711C66FD3EEA9E94D395393C284D8FDED04D027FFF2B75'
 $activePath = Join-Path $gameRoot 'MAIN.PTL'
 $originalFolder = Join-Path $gameRoot 'ORIGINAL'
 $originalPath = Join-Path $originalFolder 'MAIN.PTL'
-$newPath = Join-Path $gameRoot 'MAIN.NEW'
+$newPath = Join-Path $buildRoot 'MAIN.NEW'
 $loaderPath = Join-Path $gameRoot 'MARBLE.COM'
 $originalLoaderPath = Join-Path $originalFolder 'MARBLE.COM'
 $loaderHash = '6E1C0C892A0F0BD3D0B0232362D396F6C0C4572394160DF7B44036E8F3695940'
@@ -33,9 +35,10 @@ if ((Get-FileHash -LiteralPath $originalLoaderPath -Algorithm SHA256).Hash -ne $
     throw 'ORIGINAL\MARBLE.COM does not match the supported release.'
 }
 
-Push-Location -LiteralPath $gameRoot
+New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
+Push-Location -LiteralPath $projectRoot
 try {
-    & nasm -f bin -w+all -Werror -o MAIN.NEW -l CGAOPT.LST CGAOPT.ASM
+    & nasm -f bin -w+all -Werror -o build/MAIN.NEW -l build/CGAOPT.LST src/CGAOPT.ASM
     if ($LASTEXITCODE -ne 0) { throw 'NASM failed; active MAIN.PTL was not replaced.' }
 
     $originalBytes = [System.IO.File]::ReadAllBytes($originalPath)
@@ -67,7 +70,7 @@ $patchRanges = @(@(0x38,0x3b), @(0x500,0x50d), @(0x6bf,0x6c2), @(0x6de,0x6e1),
     $loaderBytes[0xbfb] = 0
     Move-Item -LiteralPath $newPath -Destination $activePath -Force
     [System.IO.File]::WriteAllBytes($loaderPath, $loaderBytes)
-    Write-Output ('Built MAIN.PTL: {0} bytes; MARBLE.COM intro removed; originals in ORIGINAL.' -f $newBytes.Length)
+    Write-Output ('Built game/MAIN.PTL: {0} bytes; MARBLE.COM intro removed; originals in game/ORIGINAL.' -f $newBytes.Length)
     Write-Output 'MARBLE /C: composite; /T: Tandy. Keypad P1; Pause key. Default: 32 updates/sec.'
 }
 finally {

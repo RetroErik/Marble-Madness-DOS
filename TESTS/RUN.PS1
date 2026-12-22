@@ -9,14 +9,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $testRoot = $PSScriptRoot
-$gameRoot = Split-Path -Parent $testRoot
+$projectRoot = Split-Path -Parent $testRoot
+$gameRoot = Join-Path $projectRoot 'game'
 $workRoot = Join-Path $testRoot 'WORK'
 $testFiles = @('MARBLE.COM', 'MAIN.PTL', '1.PIC', '2.PIC', '3.PIC', '4.PIC', '5.PIC', '6.PIC')
 
 if (-not (Test-Path -LiteralPath $DosboxPath)) {
     throw 'Set -DosboxPath to an installed DOSBox 0.74-3 executable.'
 }
-$listing = [IO.File]::ReadAllText((Join-Path $gameRoot 'CGAOPT.LST'))
+$listing = [IO.File]::ReadAllText((Join-Path $projectRoot 'build\CGAOPT.LST'))
 $afterLabel = $listing.Substring($listing.IndexOf('menu_poll:'))
 $menuAddress = [Convert]::ToInt32([regex]::Match($afterLabel, '(?m)^\s*\d+\s+([0-9A-F]{8})\s').Groups[1].Value, 16) + 0x100
 & nasm -f bin -Werror ('-dMENU_POLL=' + $menuAddress) -o (Join-Path $testRoot 'SMOKE.COM') (Join-Path $testRoot 'SMOKE.ASM')

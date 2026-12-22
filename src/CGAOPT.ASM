@@ -13,7 +13,7 @@ org 100h
 %define FRAME_CLOCKS 37287
 
 %macro keep_to 1
-    incbin "ORIGINAL/MAIN.PTL", ($ - $$), %1 - ($ - $$)
+    incbin "game/ORIGINAL/MAIN.PTL", ($ - $$), %1 - ($ - $$)
 %endmacro
 
 keep_to 038h

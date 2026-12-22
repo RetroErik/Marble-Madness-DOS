@@ -6,7 +6,7 @@ https://www.youtube.com/@RetroErik
 
 RELEASE AND BACKUPS
 -------------------
-Findings apply to the original files in ORIGINAL. Runtime addresses assume
+Findings apply to the originals in game/ORIGINAL. Runtime addresses assume
 a COM loaded at 0100h. Subtract 0100h to obtain a game file offset.
 Original MAIN.PTL: 41,216 bytes, SHA-256:
 47B7773E66E9862A31711C66FD3EEA9E94D395393C284D8FDED04D027FFF2B75
@@ -178,6 +178,14 @@ with IBM CGA configured for a Composite display and MARBLE /C.
 
 Primary reference:
 https://www.dosbox-staging.org/releases/release-notes/0.75.0/
+
+REPOSITORY LAYOUT
+------------------
+game/ contains the complete runnable DOS installation and ORIGINAL backups.
+src/CGAOPT.ASM is assembled from the repository root by tools/BUILD.PS1.
+Generated assembly output and the listing stay in build/.
+tools/release.py packages game/ as the DOS-ready MMADNESS ZIP folder.
+Supporting project documents are in docs/; game bytes are unchanged.
 
 VERIFICATION
 -------------

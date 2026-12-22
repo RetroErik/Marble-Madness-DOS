@@ -2,6 +2,7 @@
 # https://www.youtube.com/@RetroErik
 # Render the project README as 78-column DOS CP437 text with CRLF lines.
 $ErrorActionPreference = 'Stop'
+$projectRoot = Split-Path -Parent $PSScriptRoot
 $outputLines = [Collections.Generic.List[string]]::new()
 
 function Add-WrappedLine([string]$Value, [int]$Indent = 0) {
@@ -19,7 +20,7 @@ function Add-WrappedLine([string]$Value, [int]$Indent = 0) {
 }
 
 $inCode = $false
-foreach ($line in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'README.md'))) {
+foreach ($line in [IO.File]::ReadAllLines((Join-Path $projectRoot 'README.md'))) {
     if ($line -match '^```') { $inCode = -not $inCode; continue }
     if ($inCode) {
         if ($line) { $outputLines.Add('    ' + $line) }
@@ -43,6 +44,6 @@ foreach ($line in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'README.md'))
     else { Add-WrappedLine $clean }
 }
 $encoding = [Text.Encoding]::GetEncoding(437)
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'README.TXT'),
+[IO.File]::WriteAllText((Join-Path $projectRoot 'game\README.TXT'),
     (($outputLines -join "`r`n") + "`r`n"), $encoding)
-Write-Output 'Generated README.TXT: DOS CP437, CRLF, 78-column paragraphs.'
+Write-Output 'Generated game/README.TXT: DOS CP437, CRLF, 78-column paragraphs.'

@@ -26,8 +26,9 @@ jobs:
           python -m pip install unicorn==2.1.4
       - name: Rebuild the actual patch and compare bytes
         run: |
-          nasm -f bin -w+all -Werror -o MAIN.BUILT -l CGAOPT.LST CGAOPT.ASM
-          cmp MAIN.BUILT MAIN.PTL
+          mkdir -p build
+          nasm -f bin -w+all -Werror -o build/MAIN.BUILT -l build/CGAOPT.LST src/CGAOPT.ASM
+          cmp build/MAIN.BUILT game/MAIN.PTL
       - name: Execute 16-bit CPU checks
         run: python TESTS/VERIFY.PY
       - name: Build and verify all download packages
