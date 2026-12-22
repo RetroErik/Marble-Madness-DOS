@@ -1,4 +1,4 @@
-MARBLE MADNESS - BINARY FINDINGS AND USABILITY PATCH v4
+MARBLE MADNESS - BINARY FINDINGS AND USABILITY PATCH v5
 ====================================================
 
 Retro Erik using Codex
@@ -34,7 +34,7 @@ MAIN.PTL file offsets and replacement lengths:
   57B4h       3   Call the new menu renderer instead of old inline text.
   A100h onwards   Appended routines, strings, state, and pixel table.
 
-The active image is 43,635 bytes. Appended code ends below runtime AC00h,
+The v5 image is 43,751 bytes. Appended code ends below runtime AC00h,
 where the game loads its external data/interface. All other original
 MAIN.PTL offsets are unchanged. No .PIC file is modified.
 
@@ -79,6 +79,50 @@ Composite modes:
 Port 03D9h palettes selected by the original routine:
   Default, table 0709h:    20 20 10 00 20 10
   Composite, table 070Fh:  20 20 10 20 20 00
+
+V5 VGA/MCGA PALETTES
+--------------------
+Plain MARBLE detects VGA/MCGA and reproduces the original CGA RGB colours.
+/P selects Tandy colours on those adapters. P at the menu toggles this
+choice; it survives levels and menu returns. Tandy sound is not enabled.
+On native CGA/Tandy, /P has no effect on the original video path.
+
+New original-file changes in addition to the retained v4 hooks:
+  05A3h..05A6h  Call video_palette; preserve original OUT and flag load.
+  0907h..0962h  Menu jump and adapter detection in the bypassed selector.
+  57B4h..583Eh  Menu hook, palette wrapper and RGB table in skipped text.
+The original player-start tail at runtime 0A63h and menu continuation at
+0593Fh are retained. All bytes outside the reviewed ranges are checked.
+
+Detection uses INT 10h AX=1A00h and requires AL=1Ah on return. Active
+display codes 7/8 select VGA; 0Ah..0Ch select MCGA. Native/forced Tandy
+keeps its original path. Detection runs after the original machine reset.
+Registers and flags, including DS/ES and the direction flag, are retained.
+
+The new palette routine accepts the original 03D9h colour-select value.
+It combines the per-level mode, palette and intensity to obtain the four
+CGA RGBI colours. Optional Tandy colours apply the original 0715h..073Fh
+register/value tables, in order, to those colour indices. Menu intensity
+is handled by the same routine after the original bright-palette write.
+
+VGA's standard mode-4/5 attribute map and MCGA's CGA colour selector use
+different DAC entries. Entries 0..63 are populated so either map selects
+the same four RGB colours. DAC values are 6-bit RGB with the standard
+CGA RGBI levels and brown correction. The graphics stay 320x200x4 and
+retain the original B800h drawing code and unmodified .PIC files.
+
+TESTS/PALETTE.ASM loads the actual main image and executes its native
+reset and video initializer. The observer reads the adapter's DAC and,
+on VGA, its attribute registers. PALETTE.PY compares 24 level/option
+combinations with the actual original CGA/Tandy register writes executed
+by VERIFY.PY. DOSBox 0.74-3 VGA/SVGA and DOSBox-X 2026.12.01 MCGA pass;
+CGA/Tandy adapter and hardware-flag regression probes also pass.
+Staging tests /P startup, P twice, menu persistence, Pause/Esc and pacing.
+Physical VGA/MCGA hardware testing remains outstanding.
+
+References:
+https://stanislavs.org/helppc/int_10-1a.html
+https://www.pcjs.org/documents/books/mspl13/msdos/norton/
 
 V4 INPUT, MENU AND EXIT
 -----------------------

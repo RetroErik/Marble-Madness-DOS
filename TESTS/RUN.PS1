@@ -4,14 +4,15 @@
 param(
     [string]$DosboxPath = 'C:\Program Files (x86)\DOSBox-0.74-3\DOSBox.exe',
     [int]$Cycles = 5000,
-    [ValidateSet('cga','tandy')][string]$Machine = 'cga'
+    [ValidateSet('cga','tandy','vgaonly','svga_s3','mcga')][string]$Machine = 'cga',
+    [switch]$DosboxX
 )
 
 $ErrorActionPreference = 'Stop'
 $testRoot = $PSScriptRoot
 $projectRoot = Split-Path -Parent $testRoot
 $gameRoot = Join-Path $projectRoot 'game'
-$workRoot = Join-Path $testRoot 'WORK'
+$workRoot = Join-Path $testRoot ('WORK-' + $Machine.ToUpperInvariant())
 $testFiles = @('MARBLE.COM', 'MAIN.PTL', '1.PIC', '2.PIC', '3.PIC', '4.PIC', '5.PIC', '6.PIC')
 
 if (-not (Test-Path -LiteralPath $DosboxPath)) {
@@ -58,8 +59,10 @@ $previousAudioDriver = $env:SDL_AUDIODRIVER
 try {
     $env:SDL_VIDEODRIVER = 'dummy'
     $env:SDL_AUDIODRIVER = 'dummy'
+    $emulatorArguments = @('-noconsole', '-conf', ('"' + $configurationPath + '"'))
+    if ($DosboxX) { $emulatorArguments += @('-defaultconf','-fastlaunch') }
     $testProcess = Start-Process -FilePath $DosboxPath `
-        -ArgumentList @('-noconsole', '-conf', ('"' + $configurationPath + '"')) `
+        -ArgumentList $emulatorArguments `
         -WorkingDirectory $testRoot -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $testRoot 'DOSBOX.OUT') `
         -RedirectStandardError (Join-Path $testRoot 'DOSBOX.ERR')

@@ -1,0 +1,6 @@
+CASE 0: seen=3 flag=00 mode=05 execerr=0 menu_ticks=49 play_ticks=E9 pit=B4/B4 levels=01 PASS
+CASE 1: seen=3 flag=FF mode=04 execerr=0 menu_ticks=49 play_ticks=3A pit=B4/B4 levels=3F PASS
+CASE 2: seen=3 flag=FF mode=04 execerr=0 menu_ticks=49 play_ticks=E9 pit=B4/B4 levels=01 PASS
+CASE 3: seen=0 flag=00 mode=00 execerr=0 menu_ticks=00 play_ticks=00 pit=00/00 levels=00 PASS
+CASE 4: seen=0 flag=00 mode=00 execerr=0 menu_ticks=00 play_ticks=00 pit=00/00 levels=00 PASS
+CASE 5: seen=0 flag=00 mode=00 execerr=0 menu_ticks=00 play_ticks=00 pit=00/00 levels=00 PASS

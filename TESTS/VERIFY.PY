@@ -85,7 +85,7 @@ def run_entry(image, tail):
     return cpu, outcome
 
 
-def run_video(cpu, level, expected_flag, *, tandy=False):
+def run_video(cpu, level, expected_flag, *, tandy=False, display_code=None, trace=None):
     # Run the original machine reset, then the original video initializer.
     # Stop before the unrelated drawing routines at the end of video setup.
     modes = []
@@ -110,10 +110,16 @@ def run_video(cpu, level, expected_flag, *, tandy=False):
     def interrupt_hook(machine, number, user_data):
         assert number == 0x10
         ax = machine.reg_read(UC_X86_REG_AX)
-        assert ax >> 8 == 0
-        modes.append(ax & 0xff)
+        if ax == 0x1a00:
+            machine.reg_write(UC_X86_REG_AX, 0 if display_code is None else 0x1a)
+            machine.reg_write(UC_X86_REG_BX, 0 if display_code is None else display_code)
+        else:
+            assert ax >> 8 == 0, hex(ax)
+            modes.append(ax & 0xff)
 
     def out_hook(machine, port, size, value, user_data):
+        if trace is not None:
+            trace.append((port, value))
         if port == 0x3d9:
             palettes.append(value)
 
@@ -274,11 +280,91 @@ def run_pacer(period, tick, counter, elapsed, *, valid=True, uncapped=False):
         assert int.from_bytes(cpu.mem_read(BASE + symbol('last_counter'), 2), 'little') == samples[-1][1]
 
 
+RGBI = (
+    (0,0,0), (0,0,42), (0,42,0), (0,42,42),
+    (42,0,0), (42,0,42), (42,21,0), (42,42,42),
+    (21,21,21), (21,21,63), (21,63,21), (21,63,63),
+    (63,21,21), (63,21,63), (63,63,21), (63,63,63),
+)
+
+def original_colours(level, composite, tandy, control=None):
+    # Execute the original native video routine and interpret its actual
+    # CGA/Tandy port writes, independently of the new DAC conversion.
+    cpu, _ = run_entry(ORIGINAL, b'')
+    cpu.mem_write(BASE + 0x6ff, bytes([255 if composite else 0]))
+    ports = []
+    modes, palettes = run_video(cpu, level, 255 if composite else 0, tandy=tandy, trace=ports)
+    selected = palettes[0] if control is None else control
+    colours = [0,3,4,7] if modes[0] == 5 else ([0,3,5,7] if selected & 32 else [0,2,4,6])
+    colours = [selected & 15, *(value + (8 if selected & 16 else 0) for value in colours[1:])]
+    registers = list(range(16))
+    index = 0
+    for port, value in ports:
+        if port == 0x3da:
+            index = value
+        elif port == 0x3de and 0x10 <= index <= 0x1f:
+            registers[index & 15] = value & 15
+    return [RGBI[registers[value] if tandy else value] for value in colours]
+
+
+def palette_checks():
+    for display in (7,8,10,11,12):
+        for composite in (False, True):
+            for tandy_palette in (False, True):
+                tail = (b'/C ' if composite else b'') + (b'/P' if tandy_palette else b'')
+                cpu, _ = run_entry(PATCHED, tail)
+                for level in range(1, 7):
+                    ports = []
+                    modes, controls = run_video(cpu, level, 255 if composite else 0, display_code=display, trace=ports)
+                    assert cpu.mem_read(BASE + symbol('video_kind'), 1)[0] == (1 if display < 10 else 2)
+                    assert bytes(cpu.mem_read(BASE + 0x700, 2)) == b'\0\0', 'Palette must not enable Tandy video/sound'
+                    writes = [value for port,value in ports if port == 0x3c9]
+                    assert [value for port,value in ports if port == 0x3c8] == [0]
+                    assert len(writes) == 192
+                    dac = list(zip(writes[::3],writes[1::3],writes[2::3]))
+                    # VGA's default attribute map and MCGA's fixed CGA map.
+                    mapping = [0,0x13,0x15,0x17] if display < 10 else ([0,3,5,7] if controls[0] & 32 else [0,2,4,6])
+                    if display >= 10 and controls[0] & 16:
+                        mapping[1:] = [value + 8 for value in mapping[1:]]
+                    expected = original_colours(level, composite, tandy_palette)
+                    assert [dac[index] for index in mapping] == expected, (display, level, tail, expected, dac)
+                    assert not any(port == 0x3de for port,_ in ports), 'VGA/MCGA must not program Tandy registers'
+                    # The menu changes only colour select to high intensity.
+                    ports.clear()
+                    handle = cpu.hook_add(UC_HOOK_INSN, lambda m,p,s,v,u: ports.append((p,v)), None, 1, 0, UC_X86_INS_OUT)
+                    cpu.reg_write(UC_X86_REG_AX, 0xab30)
+                    cpu.reg_write(UC_X86_REG_EFLAGS, 0x602)  # DF must be restored.
+                    cpu.reg_write(UC_X86_REG_SS, SEGMENT)
+                    cpu.reg_write(UC_X86_REG_SP, 0xfffe)
+                    before = tuple(cpu.reg_read(r) for r in REGISTERS)
+                    subroutine(cpu, symbol('apply_palette'))
+                    after = tuple(cpu.reg_read(r) for r in REGISTERS)
+                    assert after == before, (display, level, tail, [(r,hex(a),hex(b)) for r,a,b in zip(REGISTERS,before,after) if a != b])
+                    cpu.hook_del(handle)
+                    writes = [value for port,value in ports if port == 0x3c9]
+                    dac = list(zip(writes[::3],writes[1::3],writes[2::3]))
+                    mapping = [0,0x13,0x15,0x17] if display < 10 else [0,11,13,15]
+                    assert [dac[index] for index in mapping] == original_colours(level, composite, tandy_palette, 0x30)
+    for display in (None,0,1,2,3,4,5,6,9,13,255):
+        cpu, _ = run_entry(PATCHED, b'/P')
+        ports = []
+        run_video(cpu, 1, 0, display_code=display, trace=ports)
+        assert cpu.mem_read(BASE + symbol('video_kind'), 1)[0] == 0
+        assert not any(port in (0x3c8,0x3c9) for port,_ in ports)
+    for native, tail in ((True,b'/P'), (False,b'/T /P')):
+        cpu, _ = run_entry(PATCHED, tail)
+        ports = []
+        run_video(cpu, 1, 0, tandy=native, display_code=8, trace=ports)
+        assert cpu.mem_read(BASE + symbol('video_kind'), 1)[0] == 0
+        assert not any(port in (0x3c8,0x3c9) for port,_ in ports)
+    print('PASS: VGA/MCGA detection; all six original CGA and Tandy palettes; bright menus; register/DF preservation; sound isolation')
+
+
 def main():
     assert hashlib.sha256(ORIGINAL).hexdigest() == '47b7773e66e9862a31711c66fd3eea9e94d395393c284d8fded04d027fff2b75'
-    ranges = [(0x38,0x3b), (0x500,0x50d), (0x6bf,0x6c2), (0x6de,0x6e1), (0x705,0x70b),
-              (0x718,0x71b), (0x817,0x81b), (0x907,0x90a), (0x97f,0x982),
-              (0xd1c,0xd1f), (0xd44,0xd47), (0xd70,0xd73), (0xddf,0xde3), (0x57b4,0x57b7)]
+    ranges = [(0x38,0x3b), (0x500,0x50d), (0x5a3,0x5a7), (0x6bf,0x6c2), (0x6de,0x6e1), (0x705,0x70b),
+              (0x718,0x71b), (0x817,0x81b), (0x907,0x963), (0x97f,0x982),
+              (0xd1c,0xd1f), (0xd44,0xd47), (0xd70,0xd73), (0xddf,0xde3), (0x57b4,0x583f)]
     for offset, value in enumerate(ORIGINAL):
         if not any(start <= offset < end for start, end in ranges):
             assert PATCHED[offset] == value, hex(offset)
@@ -287,25 +373,27 @@ def main():
 
     _, original_result = run_entry(ORIGINAL, b'')
     valid = [b'', b' ', b'\t', b'/c', b'/C', b' /c', b' /C  ', b'\t/c\t', b'/U', b'/u', b'/C /U', b' /u /c ',
-             b'/T', b'/t', b'/C /T', b'/t /U', b'/U /c /T']
+             b'/T', b'/t', b'/C /T', b'/t /U', b'/U /c /T', b'/P', b'/p', b'/P /C', b'/p /u', b'/P /T /U /C']
     for tail in valid:
-        _, result = run_entry(PATCHED, tail)
+        cpu, result = run_entry(PATCHED, tail)
         options = tail.upper().split()
         expected = 0xff if b'/C' in options else 0
         assert result['started'] and result['exit'] is None, (tail, result)
         assert result['flag'] == expected, (tail, result)
         assert result['uncapped'] == (0xff if b'/U' in options else 0), tail
         assert bool(result['options'] & 8) == (b'/T' in options), tail
+        assert bool(result['options'] & 16) == (b'/P' in options), tail
+        assert bool(cpu.mem_read(BASE + symbol('tandy_colours'), 1)[0]) == (b'/P' in options), tail
         assert result['registers'] == original_result['registers'], tail
         assert result['output'] == b'', tail
     print(f'PASS: {len(valid)} valid command tails; original entry register state preserved')
 
     invalid = [b'/', b'c', b'/cat', b'/Cfoo', b'/C /C', b'/C /?', b'/? /C', b'/X', b'--c', b'/U /U', b'/U /?',
-               b'/T /t', b'/tandy', b'/T /?', b'/? /T', b'/c' + b'x' * 124]
+               b'/T /t', b'/tandy', b'/T /?', b'/? /T', b'/P /p', b'/P /?', b'/palette', b'/c' + b'x' * 124]
     for tail in invalid:
         _, result = run_entry(PATCHED, tail)
         assert not result['started'] and result['exit'] == 2, (tail, result)
-        assert b'Usage: MARBLE [/C] [/T] [/U]' in result['output']
+        assert b'Usage: MARBLE [/C] [/T] [/P] [/U]' in result['output']
     print(f'PASS: {len(invalid)} invalid command tails rejected before game startup')
 
     for tail in [b'/?', b' /?  ', b'\t/?\t']:
@@ -332,6 +420,7 @@ def main():
             for level in range(1, 7):
                 run_video(cpu, level, 0xff if b'/C' in tail else 0, tandy=native)
                 assert bool(cpu.mem_read(BASE + 0x700, 1)[0]) == (native or b'/T' in tail)
+    palette_checks()
     input_checks()
 
     cpu, _ = run_entry(PATCHED, b'')

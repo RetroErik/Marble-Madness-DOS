@@ -1,4 +1,4 @@
-MARBLE MADNESS DOS - RETRO ERIK PATCH V4
+MARBLE MADNESS DOS - RETRO ERIK PATCH V5
 ======================================
 
 Original game credits:
@@ -9,6 +9,7 @@ Patch and documentation:
   Retro Erik using Codex
   https://www.youtube.com/@RetroErik
 
-The patch adds startup options, menu and input improvements, and
-hardware-timed pacing. Original game content retains its existing rights.
+The patch adds startup options, VGA/MCGA palette correction, menu and input
+improvements, and hardware-timed pacing. Original game content retains its
+existing rights.
 See LICENSE.TXT and README.TXT.

@@ -1,4 +1,4 @@
-; Marble Madness usability and hardware-timed speed patch, revision 4.
+; Marble Madness usability, video palette and speed patch, revision 5.
 ; Retro Erik using Codex
 ; https://www.youtube.com/@RetroErik
 bits 16
@@ -21,6 +21,9 @@ keep_to 038h
 keep_to 0500h
     call menu_timer
     times 10 nop                ; Replace the original 13-byte PIT setup.
+keep_to 05a3h
+    call video_palette          ; Original OUT and Tandy flag load, plus DAC colours.
+    nop
 keep_to 06bfh
     call machine_override       ; After original detection, before its RET.
 keep_to 06deh
@@ -36,6 +39,51 @@ keep_to 0817h
     nop
 keep_to 0907h
     jmp near menu_loop
+; The old selector is bypassed by menu_loop. Keep its player-start tail.
+detect_video:
+    pushf
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    push ds
+    push es
+    mov byte [cs:P(video_kind)], 0
+    cmp byte [cs:0700h], 0
+    jne .done                   ; Native/forced Tandy keeps its original path.
+    mov ax, 1a00h
+    xor bx, bx
+    int 10h
+    cmp al, 1ah
+    jne .done
+    mov al, 1                   ; VGA monochrome or colour display.
+    cmp bl, 7
+    je .found
+    cmp bl, 8
+    je .found
+    inc al                      ; MCGA display combination codes 0Ah..0Ch.
+    cmp bl, 0ah
+    jb .done
+    cmp bl, 0ch
+    ja .done
+.found:
+    mov [cs:P(video_kind)], al
+.done:
+    pop es
+    pop ds
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    popf
+    ret
+keep_to 0963h
 keep_to 097fh
     call music_setup
 keep_to 0d1ch
@@ -49,6 +97,18 @@ keep_to 0ddfh
     nop
 keep_to 057b4h
     call draw_menu
+; The old inline menu text is skipped by draw_menu's final jump to 593Fh.
+video_palette:
+    out dx, al
+    call apply_palette
+    mov al, [0700h]
+    ret
+rgb_colours:
+    db 0,0,0,     0,0,42,    0,42,0,    0,42,42
+    db 42,0,0,    42,0,42,   42,21,0,   42,42,42
+    db 21,21,21,  21,21,63,  21,63,21,  21,63,63
+    db 63,21,21,  63,21,63,  63,63,21,  63,63,63
+keep_to 0583fh
 keep_to 0a100h
 
 parse_command_line:
@@ -61,12 +121,13 @@ parse_command_line:
     push di
     cld
     xor bx, bx                  ; BL composite; BH uncapped.
-    xor di, di                  ; Seen-option bits: C=1, U=2, help=4, T=8.
+    xor di, di                  ; C=1, U=2, help=4, T=8, P=16 (Tandy colours).
     xor cx, cx
     mov cl, [80h]
     mov si, 81h
 .next:
-    jcxz .complete
+    test cx, cx
+    jz .complete
     lodsb
     dec cx
     cmp al, ' '
@@ -86,6 +147,8 @@ parse_command_line:
     je .composite
     cmp al, 'T'
     je .tandy
+    cmp al, 'P'
+    je .palette
     cmp al, 'U'
     jne invalid_arguments
     test di, 2
@@ -103,6 +166,11 @@ parse_command_line:
     test di, 8
     jnz invalid_arguments
     or di, 8
+    jmp .delimiter
+.palette:
+    test di, 16
+    jnz invalid_arguments
+    or di, 16
     jmp .delimiter
 .help:
     test di, di
@@ -125,6 +193,9 @@ parse_command_line:
     mov [COMPOSITE_FLAG], bl
     mov [P(uncapped)], bh
     mov [P(options)], di
+    mov ax, di
+    and al, 16
+    mov [P(tandy_colours)], al
     mov byte [P(clock_valid)], 0
     push es
     xor ax, ax
@@ -151,9 +222,10 @@ parse_command_line:
 machine_override:
     pushf
     test byte [P(options)], 8
-    jz .done
+    jz .detect
     mov word [0700h], 0ffffh    ; Original Tandy video and sound flags.
-.done:
+.detect:
+    call detect_video
     popf
     mov ax, 0                   ; Original detection's final instruction.
     ret
@@ -228,6 +300,8 @@ menu_poll:
     je .two
     cmp al, 'C'
     je .composite
+    cmp al, 'P'
+    je .palette
     cmp al, 'J'
     jne menu_poll
     mov bx, 08a3h              ; Scan 24h: wait until J is released.
@@ -238,6 +312,14 @@ menu_poll:
     mov bx, 08adh              ; Scan 2Eh: C is a toggle, not a repeat key.
     call key_release
     xor byte [COMPOSITE_FLAG], 0ffh
+    call G(065ch)
+    jmp .redraw
+.palette:
+    cmp byte [P(video_kind)], 0
+    je menu_poll
+    mov bx, 0898h              ; P scan 19h: one change per physical press.
+    call key_release
+    xor byte [P(tandy_colours)], 16
     call G(065ch)
 .redraw:
     call G(058a3h)
@@ -326,6 +408,7 @@ draw_menu:
     mov dx, 03d9h
     mov al, 30h                 ; Bright CGA menu; video setup restores game palette.
     out dx, al
+    call apply_palette
     mov byte [041ch], 1
     call G(0439h)
     db ' +------------------------------------+', 13, 13, 13, 13
@@ -333,7 +416,7 @@ draw_menu:
     db ' +------------------------------------+', 13, 13, 0
     call G(0439h)
     db '   1  ONE PLAYER       2  TWO PLAYERS', 13, 13
-    db '   C  COMPOSITE SIGNAL: ', 0
+    db '   C  CGA COMPOSITE OPTION: ', 0
     cmp byte [COMPOSITE_FLAG], 0
     je .rgb
     call G(0439h)
@@ -344,8 +427,30 @@ draw_menu:
     db 'OFF', 0
 .controls:
     call G(0439h)
-    db 13, '   J  CALIBRATE JOYSTICK', 13
-    db '   VIDEO: ', 0
+    db 13, '   J  CALIBRATE JOYSTICK', 13, '   VIDEO: ', 0
+    cmp byte [P(video_kind)], 0
+    je .original_video
+    cmp byte [P(video_kind)], 1
+    jne .mcga
+    call G(0439h)
+    db 'VGA', 0
+    jmp .palette_label
+.mcga:
+    call G(0439h)
+    db 'MCGA', 0
+.palette_label:
+    call G(0439h)
+    db '  P: ', 0
+    cmp byte [P(tandy_colours)], 0
+    je .cga_colours
+    call G(0439h)
+    db 'TANDY COLOURS', 0
+    jmp .video_done
+.cga_colours:
+    call G(0439h)
+    db 'CGA RGB', 0
+    jmp .video_done
+.original_video:
     cmp byte [0700h], 0
     je .cga
     call G(0439h)
@@ -373,9 +478,9 @@ draw_menu:
     call G(0439h)
     db 13, '   P1: QWE/ASD/ZXC OR NUMERIC KEYPAD', 13
     db '   PAUSE: PAUSE/RESUME  0/SHIFT: BOOST', 13
-    db '   STARTUP: MARBLE /C OR MARBLE /T', 13
+    db '   STARTUP: /C COMPOSITE /P PALETTE', 13
     db '         Retro Erik using Codex', 13
-    db '            USABILITY PATCH v4', 13, 0
+    db '            USABILITY PATCH v5', 13, 0
     call G(0439h)
     db ' +------------------------------------+', 13
     db '     Game: W. Harvey / J. Nitchals', 13
@@ -466,6 +571,108 @@ title_text db 'MARBLE MADNESS', 0
 title_ink db 0ffh
 double_pixels db 00h,05h,0ah,0fh,50h,55h,5ah,5fh
               db 0a0h,0a5h,0aah,0afh,0f0h,0f5h,0fah,0ffh
+
+apply_palette:
+    ; Input AL is the game's CGA colour-select value. Preserve its callers.
+    pushf
+    cmp byte [P(video_kind)], 0
+    je .done
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    cld
+    mov [P(palette_control)], al
+    xor bx, bx
+    mov bl, [0418h]
+    dec bx
+    mov bp, bx                  ; Zero-based level for all original tables.
+    mov di, 3
+.pixel:
+    mov al, [P(palette_control)]
+    mov dl, al
+    and dl, 0fh
+    test di, di
+    jz .mapped
+    mov dx, di
+    shl dl, 1                   ; Palette 0: green, red, brown.
+    test al, 20h
+    jz .mode
+    inc dl                      ; Palette 1: cyan, magenta, light grey.
+.mode:
+    cmp byte [COMPOSITE_FLAG], 0
+    jne .intensity
+    mov bx, bp
+    cmp byte [bx+0703h], 5
+    jne .intensity
+    or dl, 1                    ; Real CGA mode 5: cyan, red, light grey.
+    cmp di, 2
+    jne .intensity
+    and dl, 0feh
+.intensity:
+    and al, 10h
+    shr al, 1
+    or dl, al
+.mapped:
+    mov dh, dl
+    cmp byte [P(tandy_colours)], 0
+    je .store
+    mov si, bp
+    mov cx, 2                   ; Original Tandy register/value table pairs.
+    cmp byte [COMPOSITE_FLAG], 0
+    je .tandy
+    mov cx, 4
+.tandy:
+    mov al, [si+0715h]
+    and al, 0fh
+    cmp al, dl
+    jne .next_pair
+    mov dh, [si+071bh]
+    and dh, 0fh
+.next_pair:
+    add si, 12
+    loop .tandy
+.store:
+    mov [di+P(pixel_colours)], dh
+    dec di
+    jns .pixel
+    mov dx, 03c8h
+    xor al, al
+    out dx, al                  ; DAC entries 0..63 cover MCGA and VGA maps.
+    inc dx
+    xor cx, cx
+.entry:
+    mov bx, cx
+    and bx, 6                   ; CGA pixel bits select pairs 2/3, 4/5, 6/7.
+    shr bx, 1
+    mov bl, [bx+P(pixel_colours)]
+    xor bh, bh
+    mov si, bx
+    shl bx, 1
+    add si, bx
+    add si, P(rgb_colours)
+    lodsb
+    out dx, al
+    lodsb
+    out dx, al
+    lodsb
+    out dx, al
+    inc cl
+    cmp cl, 64
+    jb .entry
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+.done:
+    popf
+    ret
 
 menu_timer:
     ; Original setup is entered with interrupts disabled and leaves them so.
@@ -576,18 +783,18 @@ in_menu db 0
 options dw 0
 pause_skip db 0
 pause_request db 0
+video_kind db 0                ; 0: original path; 1: VGA; 2: MCGA.
+tandy_colours db 0             ; Palette choice only; never enables Tandy sound.
+palette_control db 0
+pixel_colours times 4 db 0
 
 usage_text:
-    db 13, 10, 'Marble Madness - usability patch v4', 13, 10
-    db 'Usage: MARBLE [/C] [/T] [/U]  or  MARBLE /?', 13, 10
-    db '  /C  Start in CGA composite colour (also /c).', 13, 10
-    db '  /T  Force Tandy video/sound; needs compatible hardware.', 13, 10
-    db '  /U  Use original uncapped speed (diagnostic option).', 13, 10
-    db 'Default speed: 32 updates/sec, paced by the hardware timer.', 13, 10
-    db 'Menu: C toggles composite; J alone calibrates the joystick.', 13, 10
-    db 'P1: QWE/ASD/ZXC or keypad 789/456/123. Shift/0: boost.', 13, 10
-    db 'Pause: pause; Pause or any key resumes.', 13, 10
-    db 'Esc: game -> menu; press again at the menu to quit to DOS.', 13, 10
+    db 13, 10, 'Marble Madness - usability patch v5', 13, 10
+    db 'Usage: MARBLE [/C] [/T] [/P] [/U]  or  MARBLE /?', 13, 10
+    db '/C Composite /T Tandy hardware /P VGA/MCGA Tandy colours', 13, 10
+    db '/U Uncapped; default 32 updates/sec.', 13, 10
+    db 'C composite; P colours; J joystick. See menu for controls.', 13, 10
+    db 'Esc: race -> menu -> DOS. Pause pauses.', 13, 10
     db 'Retro Erik using Codex', 13, 10
     db 'https://www.youtube.com/@RetroErik', 13, 10, '$'
 

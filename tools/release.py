@@ -1,4 +1,4 @@
-"""Build and verify the v4 DOS and source downloads using Python's standard library.
+"""Build and verify the v5 DOS and source downloads using Python's standard library.
 
 Retro Erik using Codex - https://www.youtube.com/@RetroErik
 """
@@ -14,12 +14,12 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT / "game"
-VERSION = "4"
+VERSION = "5"
 STEM = f"MMADNESS-V{VERSION}"
 RUNTIME = ("MARBLE.COM", "MAIN.PTL", *(f"{n}.PIC" for n in range(1, 7)))
 EXPECTED = {
     "MARBLE.COM": "2a497d11d8ada8cff3902b0713ede3d3608527a663b90b4aa99d6644c337fe72",
-    "MAIN.PTL": "626485682601bacf2d223a934cc5ba558e583dae759f9d3fe7ea475f005a1852",
+    "MAIN.PTL": "8f26a753e4f9c16356e7df68144171ca00ef58208cad470dd7f2655080660007",
     "1.PIC": "a86f31d31a127b7137a142cdea137db16b88cb9eb1d5af35bd0fc05c396687f0",
     "2.PIC": "78de34370cd3d3807397c5cab2aaf8629dca4868bdca4ed3ecfa2ed2272227d8",
     "3.PIC": "8b0a4ddce6fd3a7765e2f7316ae126e04a945268d774aeb86d33db5e0c761265",
@@ -35,11 +35,15 @@ FULL_FILES = (*RUNTIME, "README.TXT", "FILES.TXT", "LICENSE.TXT", "CREDITS.TXT",
               "ORIGINAL/MARBLE.COM", "ORIGINAL/MAIN.PTL")
 UPDATE_FILES = tuple(name for name in FULL_FILES if not name.endswith(".PIC"))
 SCREENSHOTS = ("Menu.png", "CGA Composite.png", "CGA Mode 5.png",
-               "CGA Mode 4 (Composite mode on RGB monitor).png", "Tandy mode.png")
+               "CGA Mode 4 (Composite mode on RGB monitor).png", "Tandy mode.png",
+               "VGA menu v5.png", "VGA RGB mode.png", "VGA Tandy colours.png")
+PRESERVED_DOWNLOADS = {"MMADNESS-V4-FULL.ZIP": "0c89b0c8d00d62e7d825c320a276701408931edba1896afd128532f6ee8b96bc"}
+VIDEO_REPORTS = ("V5-CGA.TXT", "V5-TANDY.TXT", "V5-VGAONLY.TXT", "V5-SVGA_S3.TXT", "V5-MCGA.TXT")
 TEST_FILES = (
-    "VERIFY.PY", "SMOKE.ASM", "RUN.PS1", "RENDER.PY", "NTSC.PS1",
+    "VERIFY.PY", "SMOKE.ASM", "RUN.PS1", "RENDER.PY", "NTSC.PS1", "PALETTE.ASM", "PALETTE.PY",
     "R5000.TXT", "R50000.TXT", "R50000-TANDY.TXT", "RESULTS.TXT",
     "NTSC.TXT", "TANDY-AUTO.TXT", "TANDY-FORCED.TXT", "MENU1.PNG", "GAME1.PNG",
+    *VIDEO_REPORTS, "V5-VGA-LIVE.TXT", "V5-VGA-P-LIVE.TXT", "R50000-VGAONLY.TXT", "R50000-MCGA.TXT",
 )
 BOX_FILES = (
     "RESULTS.TXT", "SENDKEY.PS1", "V4-COMPOSITE-ON.PNG", "V4-COMPOSITE-OFF.PNG",
@@ -57,6 +61,7 @@ SOURCE_FILES = tuple(sorted(set((
     *("TESTS/" + name for name in TEST_FILES),
     *("TESTS/86BOX/" + name for name in BOX_FILES),
     f"downloads/{STEM}-FULL.ZIP", "downloads/SHA256SUMS.TXT",
+    *("downloads/" + name for name in PRESERVED_DOWNLOADS),
 ))))
 
 
@@ -105,7 +110,7 @@ def dos_readme() -> bytes:
 
 
 def manifest() -> bytes:
-    lines = ["Marble Madness - usability patch v4",
+    lines = ["Marble Madness - usability patch v5",
              "Complete download: both patched programs and all six .PIC data files.", "",
              "Bytes    SHA-256                                                           File"]
     for name in EXPECTED:
@@ -119,6 +124,11 @@ def manifest() -> bytes:
 def verify_inputs() -> None:
     for name, expected in EXPECTED.items():
         require(digest((GAME / name).read_bytes()) == expected, f"Unsupported or changed game file: {name}")
+    for name, expected in PRESERVED_DOWNLOADS.items():
+        require(digest((ROOT / "downloads" / name).read_bytes()) == expected, f"Preserved download changed: {name}")
+    for name in VIDEO_REPORTS:
+        lines = (ROOT / "TESTS" / name).read_text(encoding="ascii").splitlines()
+        require(lines and all(line.startswith("PASS:") for line in lines), f"Failed adapter palette evidence: {name}")
     for name in ("R5000.TXT", "R50000.TXT", "R50000-TANDY.TXT"):
         lines = (ROOT / "TESTS" / name).read_text(encoding="ascii").splitlines()
         require(len(lines) == 6 and all(line.endswith(" PASS") for line in lines), f"Failed integration evidence: {name}")
@@ -191,12 +201,12 @@ def check_release() -> None:
     check_zip(ROOT / "dist" / f"{STEM}-FULL.ZIP", FULL_FILES, "MMADNESS/")
     check_zip(ROOT / "dist" / f"{STEM}-UPDATE.ZIP", UPDATE_FILES, "")
     check_zip(ROOT / "dist" / f"{STEM}-SOURCE.ZIP", SOURCE_FILES, "Marble-Madness-DOS/", source=True)
-    require((ROOT / "downloads/SHA256SUMS.TXT").read_bytes() == checksum_lines((f"{STEM}-FULL.ZIP",), ROOT / "downloads"), "Download checksum mismatch")
+    require((ROOT / "downloads/SHA256SUMS.TXT").read_bytes() == checksum_lines((*PRESERVED_DOWNLOADS, f"{STEM}-FULL.ZIP"), ROOT / "downloads"), "Download checksum mismatch")
     names = tuple(f"{STEM}-{kind}.ZIP" for kind in ("FULL", "UPDATE", "SOURCE"))
     require((ROOT / "dist/SHA256SUMS.TXT").read_bytes() == checksum_lines(names, ROOT / "dist"), "Release checksum mismatch")
-    print(f"PASS: supported game hashes; DOS text; README links; all {len(SCREENSHOTS)} supplied screenshots.")
+    print(f"PASS: supported game hashes; DOS text; README links; all {len(SCREENSHOTS)} screenshots.")
     print(f"PASS: full ZIP has all eight runtime files; update/source ZIPs match their allowlists and CRCs.")
-    print("PASS: no emulator media, ROMs, logs, old releases, or menu preview in release packages.")
+    print("PASS: no emulator media, ROMs, logs, local release folders, or menu preview in packages; v4 download preserved.")
 
 
 def build() -> None:
@@ -208,7 +218,7 @@ def build() -> None:
     verify_inputs()
     full_name = f"{STEM}-FULL.ZIP"
     make_zip(ROOT / "downloads" / full_name, FULL_FILES, "MMADNESS/")
-    (ROOT / "downloads/SHA256SUMS.TXT").write_bytes(checksum_lines((full_name,), ROOT / "downloads"))
+    (ROOT / "downloads/SHA256SUMS.TXT").write_bytes(checksum_lines((*PRESERVED_DOWNLOADS, full_name), ROOT / "downloads"))
     (ROOT / "dist").mkdir(exist_ok=True)
     (ROOT / "dist" / full_name).write_bytes((ROOT / "downloads" / full_name).read_bytes())
     make_zip(ROOT / "dist" / f"{STEM}-UPDATE.ZIP", UPDATE_FILES, "")

@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 root = Path(__file__).resolve().parent
-for capture in sorted((root / 'WORK').glob('*.BIN')):
+for capture in sorted((root / 'WORK-CGA').glob('*.BIN')):
     if capture.stem[:4] not in ('MENU', 'GAME'):
         continue
     number = int(capture.stem[-1])

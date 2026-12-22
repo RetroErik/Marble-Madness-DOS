@@ -2,8 +2,9 @@
 # Exercise the patched game with Staging's composite renderer.
 param(
     [Parameter(Mandatory=$true)][string]$DosboxPath,
-    [ValidateSet('cga','tandy')][string]$Machine = 'cga',
-    [switch]$ForceTandy
+    [ValidateSet('cga','tandy','vgaonly','svga_s3')][string]$Machine = 'cga',
+    [switch]$ForceTandy,
+    [switch]$TandyPalette
 )
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
@@ -17,6 +18,7 @@ $listing=[IO.File]::ReadAllText((Join-Path $projectRoot 'build\CGAOPT.LST'))
 $menuFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+in_menu db').Groups[1].Value,16)+0x100
 $pauseFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+pause_request db').Groups[1].Value,16)+0x100
 $extraOption=if ($ForceTandy) { ' /T' } else { '' }
+if ($TandyPalette) { $extraOption += ' /P' }
 $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $listener.Start()
 $port=$listener.LocalEndpoint.Port
@@ -115,11 +117,35 @@ try {
     Key 67
     Wait-Game 0x6ff 255
     Wait-Mode 4
+    if ($Machine -in @('vgaonly','svga_s3')) {
+        $colourFlag=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+tandy_colours db').Groups[1].Value,16)+0x100
+        $videoKind=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+\S+\s+video_kind db').Groups[1].Value,16)+0x100
+        Wait-Game $videoKind 1
+        Wait-Game $colourFlag $(if ($TandyPalette) { 16 } else { 0 })
+        Key 80
+        Wait-Game $colourFlag $(if ($TandyPalette) { 0 } else { 16 })
+        Key 80
+        Wait-Game $colourFlag $(if ($TandyPalette) { 16 } else { 0 })
+        Wait-Game 0x700 0
+        Wait-Game 0x701 0
+        # Capture mode-5 RGB output after testing both composite selections.
+        Key 67
+        Wait-Game 0x6ff 0
+        Wait-Mode 5
+        Start-Sleep -Milliseconds 100
+        $pixelColours=[Convert]::ToInt32([regex]::Match($listing,'(?m)^\s*\d+\s+([0-9A-F]{8})\s+.+?\s+pixel_colours times').Groups[1].Value,16)+0x100
+        [IO.File]::WriteAllBytes((Join-Path $workRoot 'MENU.BIN'), (Read-Bytes '0xb8000' 16384))
+        [IO.File]::WriteAllBytes((Join-Path $workRoot 'MENU.PAL'), (Read-Bytes "$script:gameSegment/$pixelColours" 4))
+    }
     Key 49
     Wait-Game 0x40e 1
     Key 27
     Wait-Game $menuFlag 1
     Enter-Race
+    if ($Machine -in @('vgaonly','svga_s3')) {
+        [IO.File]::WriteAllBytes((Join-Path $workRoot 'GAME.BIN'), (Read-Bytes '0xb8000' 16384))
+        [IO.File]::WriteAllBytes((Join-Path $workRoot 'GAME.PAL'), (Read-Bytes "$script:gameSegment/$pixelColours" 4))
+    }
     if ($Machine -eq 'cga' -and -not $ForceTandy) {
         [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'WORK\GAME1.BIN'), (Read-Bytes '0xb8000' 16384))
     }
@@ -154,7 +180,8 @@ try {
     Wait-Game $pauseFlag 0
     Key 27
     Wait-Game $menuFlag 1
-    if ((Read-Game 0x6ff) -ne 255) { throw 'Esc lost the composite option' }
+    if ((Read-Game 0x6ff) -ne $(if ($Machine -in @('vgaonly','svga_s3')) { 0 } else { 255 })) { throw 'Esc lost the composite option' }
+    if ($Machine -in @('vgaonly','svga_s3')) { Wait-Game $colourFlag $(if ($TandyPalette) { 16 } else { 0 }) }
     Key 27
     if (-not $process.WaitForExit(5000)) { throw 'Second Esc did not exit' }
     if (-not (Test-Path -LiteralPath $donePath)) { throw 'Did not return to the DOS batch' }
@@ -168,6 +195,10 @@ try {
         'PASS: Esc returns to menu; next Esc returns to DOS.',
         'This checks the emulator renderer path, not physical NTSC colour.')
     $resultName=if ($Machine -eq 'cga' -and -not $ForceTandy) { 'NTSC.TXT' } elseif ($ForceTandy) { 'TANDY-FORCED.TXT' } else { 'TANDY-AUTO.TXT' }
+    if ($Machine -in @('vgaonly','svga_s3')) {
+        $resultName=if ($TandyPalette) { 'V5-VGA-P-LIVE.TXT' } else { 'V5-VGA-LIVE.TXT' }
+        $results += 'PASS: automatic VGA detection; /P startup and P off/on; choice survives race/menu; Tandy sound stays disabled.'
+    }
     [IO.File]::WriteAllLines((Join-Path $PSScriptRoot $resultName),$results,[Text.Encoding]::ASCII)
     $results | Write-Output
 } finally {

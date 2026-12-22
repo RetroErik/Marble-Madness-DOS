@@ -1,6 +1,6 @@
-# Marble Madness DOS - Retro Erik Patch v4
+# Marble Madness DOS - Retro Erik Patch v5
 
-Marble Madness for DOS, updated with composite startup, Tandy selection, numeric keypad controls, a Pause key, a full-screen menu, and consistent game speed.
+Marble Madness for DOS, updated with correct CGA colours on VGA/MCGA, optional Tandy colours, composite startup, numeric keypad controls, a Pause key, a full-screen menu, and consistent game speed.
 
 **Retro Erik using Codex** - [YouTube: Retro Erik](https://www.youtube.com/@RetroErik)
 
@@ -11,7 +11,7 @@ Marble Madness for DOS, updated with composite startup, Tandy selection, numeric
 
 ## Overview
 
-[**Download the complete DOS game ZIP**](downloads/MMADNESS-V4-FULL.ZIP?raw=1)
+[**Download the complete DOS game ZIP**](downloads/MMADNESS-V5-FULL.ZIP?raw=1)
 
 The complete download includes the patched programs, all six game data files, instructions, and original program backups. Extract it and run `MARBLE`. No assembler, Python, or slowdown utility is needed to play.
 
@@ -21,18 +21,20 @@ This is an unofficial patch for the exact DOS release preserved in this reposito
 |-----------|---------|
 | Platform | Real-mode DOS, DOSBox, or a DOS machine in 86Box |
 | Patch CPU target | 8086/8088-compatible instructions |
-| Graphics | Original CGA RGB, CGA composite, and Tandy palette paths |
+| Graphics | CGA RGB/composite and native Tandy; corrected CGA or Tandy colours on VGA/MCGA |
 | Sound | Original PC speaker / Tandy sound paths; F3 toggles sound |
-| Default startup | Original RGB setting, automatic Tandy detection |
-| Options | `/C` composite; `/T` force Tandy; `/U` uncapped speed |
+| Default startup | Original RGB colours; automatic Tandy and VGA/MCGA detection |
+| Options | `/C` composite; `/T` force Tandy hardware; `/P` Tandy colours on VGA/MCGA; `/U` uncapped speed |
 | Game speed | Up to approximately 32 updates per second in CGA and Tandy |
 | Launcher | `MARBLE.COM`, 20,096 bytes |
-| Main program | `MAIN.PTL`, 43,635 bytes |
+| Main program | `MAIN.PTL`, 43,751 bytes |
 | Data | `1.PIC` through `6.PIC`, included in the complete download |
 | Backups | Exact original programs in `game/ORIGINAL/` (`ORIGINAL/` in the DOS ZIP) |
 
 ## Features
 
+- Display the original CGA palette correctly on VGA/MCGA, including red in mode 5.
+- Select the original Tandy colours on VGA/MCGA with `MARBLE /P` or P at the menu, independently of sound.
 - Start in composite mode with `MARBLE /C`.
 - Force the original Tandy video and sound paths with `MARBLE /T`.
 - Use the numeric keypad alongside player 1's original letter keys.
@@ -48,7 +50,7 @@ This is an unofficial patch for the exact DOS release preserved in this reposito
 
 ### Download and play
 
-1. Download [MMADNESS-V4-FULL.ZIP](downloads/MMADNESS-V4-FULL.ZIP?raw=1).
+1. Download [MMADNESS-V5-FULL.ZIP](downloads/MMADNESS-V5-FULL.ZIP?raw=1).
 2. Extract the `MMADNESS` folder to your DOS machine or emulator's mounted drive.
 3. Change to that folder and start the game:
 
@@ -70,6 +72,14 @@ For Tandy-compatible hardware:
 MARBLE /T
 ```
 
+On VGA or MCGA, plain `MARBLE` automatically corrects the CGA colours. For the original Tandy colour selections on those adapters:
+
+```text
+MARBLE /P
+```
+
+Press P at the VGA/MCGA menu to switch between **CGA RGB** and **Tandy colours**. The choice remains active across levels and when returning to the menu. `/P` changes the palette; sound keeps the original PC speaker path.
+
 Press 1 or 2 at the menu. Keyboard play requires no joystick calibration. If you use a joystick, centre it and press J before selecting the player count.
 
 Keep these eight runtime files together:
@@ -86,13 +96,13 @@ If you cloned the repository instead, the complete runnable installation is in `
 
 ### Updating an existing installation
 
-Exit the game, then replace both `MARBLE.COM` and `MAIN.PTL` from the v4 download. Keep all six `.PIC` files beside them. The separate update ZIP in a GitHub release is also suitable.
+Exit the game, then replace both `MARBLE.COM` and `MAIN.PTL` from the v5 download. Keep all six `.PIC` files beside them. The separate update ZIP in a GitHub release is also suitable.
 
-If Windows copied files into a running DOSBox mount, use `RESCAN` or restart DOSBox. Check `MARBLE /?`: help and the menu must identify **v4**.
+If Windows copied files into a running DOSBox mount, use `RESCAN` or restart DOSBox. Check `MARBLE /?`: help and the menu must identify **v5**.
 
 ### Requirements and build tools
 
-Playing requires DOS and compatible CGA or Tandy video hardware/emulation. Colour composite needs a CGA composite output and an NTSC-compatible display/decoder. `/T` needs Tandy-compatible hardware or emulation.
+Playing requires DOS and compatible CGA, Tandy, VGA, or MCGA video hardware/emulation. Colour composite needs a CGA composite output and an NTSC-compatible display/decoder. `/T` needs Tandy-compatible hardware or emulation; `/P` selects Tandy colours on VGA/MCGA. Native CGA/Tandy adapters keep their original palette handling.
 
 Building the patch requires NASM. Packaging requires Python 3.10 or later. Those tools run on the modern host, not on the DOS machine.
 
@@ -115,17 +125,19 @@ nasm -f bin -w+all -Werror -o build/MAIN.BUILT -l build/CGAOPT.LST src/CGAOPT.AS
 ## Usage examples
 
 ```text
-MARBLE          Original RGB setting; automatic Tandy detection.
+MARBLE          Original RGB colours; automatic adapter detection.
 MARBLE /C       Composite selected at startup.
 MARBLE /c       Lowercase switches also work.
 MARBLE /T       Force Tandy video and sound paths.
 MARBLE /t       Lowercase Tandy switch.
+MARBLE /P       Tandy colours on VGA/MCGA; original PC speaker sound.
+MARBLE /p       Lowercase palette switch.
 MARBLE /T /C    Tandy paths with the original composite option.
 MARBLE /C /U    Composite, with the added speed limit disabled.
 MARBLE /?       Help and version information.
 ```
 
-`/C`, `/T`, and `/U` can be combined in any order, once each. Unknown or duplicate switches, or help combined with another option, return DOS error level 2. Help alone returns 0.
+`/C`, `/T`, `/P`, and `/U` can be combined in any order, once each. `/P` takes effect only on detected VGA/MCGA; `/T` selects actual Tandy hardware paths. Unknown or duplicate switches, or help combined with another option, return DOS error level 2. Help alone returns 0.
 
 ## Controls and graphics
 
@@ -133,6 +145,7 @@ MARBLE /?       Help and version information.
 |-----|--------|
 | 1 / 2 at the menu | One / two players |
 | C at the menu | Toggle the original composite setting |
+| P at the VGA/MCGA menu | Switch between CGA RGB and Tandy colours |
 | J at the menu | Calibrate the joystick |
 | Pause | Pause; Pause or another key resumes |
 | Esc during play or name entry | Return to the menu |
@@ -162,13 +175,21 @@ The game changes the video signal. It does not switch your monitor cable or an e
 
 The menu uses brighter variants of the RGB colours. Later levels use the game's original palette changes. Mode 5 disables colour burst, so a monochrome composite picture with C OFF is expected. Restarting the game resets its selection; it does not change the monitor connection.
 
+### VGA and MCGA
+
+VGA/MCGA normally treat BIOS mode 5 like mode 4, which can make a CGA game's red pixels appear magenta. V5 detects the adapter through its BIOS display-combination code and programs the colour DAC after each video setup and menu palette change. Plain `MARBLE` therefore reproduces the original CGA RGB colours on these adapters.
+
+P at the menu or `/P` at startup applies the game's original Tandy palette tables instead. This retains the original four-colour artwork, including blue obstacles and a red marble on level 1. Each level's palette and the brighter menu are handled separately. The setting does not enable Tandy sound or require Tandy video hardware.
+
+The C option still selects the original game's composite palette/mode tables. VGA/MCGA display those as RGB colours; physical composite output uses a CGA adapter and composite display.
+
 ### Real CGA hardware
 
 Connect the CGA card's colour composite RCA output to an NTSC-compatible display and run `MARBLE /C`. For an RGBI monitor, use its RGBI connection and plain `MARBLE`.
 
 ### DOSBox
 
-For RGB CGA, select `machine=cga`. For Tandy, select `machine=tandy`; automatic detection normally works, and `/T` can force the game path.
+For RGB CGA, select `machine=cga`. The default `machine=svga_s3` also works with corrected colours in v5, and `machine=vgaonly` is supported. For Tandy, select `machine=tandy`; automatic detection normally works, and `/T` can force the game path.
 
 For this game's 320x200 composite output, use [DOSBox Staging](https://www.dosbox-staging.org/) and the supplied `game/COMPOS.CNF` (`COMPOS.CNF` in the DOS ZIP):
 
@@ -211,7 +232,7 @@ COPY ORIGINAL\MARBLE.COM MARBLE.COM
 COPY ORIGINAL\MAIN.PTL MAIN.PTL
 ```
 
-The complete ZIP includes these exact backups. Reinstall both patched programs to return to v4.
+The complete ZIP includes these exact backups. Reinstall both patched programs to return to v5.
 
 ## Project layout
 
@@ -231,9 +252,21 @@ The complete ZIP includes these exact backups. Reinstall both patched programs t
 
 ## Screenshots
 
-### V4 menu
+### V5 VGA menu
 
-![Marble Madness v4 menu, with controls and Retro Erik using Codex credit](Screenshots/Menu.png)
+![Marble Madness v5 VGA menu with the P colour option and Retro Erik using Codex credit](Screenshots/VGA%20menu%20v5.png)
+
+### VGA with corrected CGA colours
+
+The first level now keeps its red marble and cyan obstacles on VGA.
+
+![VGA reproducing the original CGA mode-5 palette](Screenshots/VGA%20RGB%20mode.png)
+
+### VGA with Tandy colours
+
+Start with `MARBLE /P` or press P at the menu.
+
+![VGA using the original Tandy palette with blue obstacles](Screenshots/VGA%20Tandy%20colours.png)
 
 ### CGA RGB - mode 5
 
@@ -259,17 +292,23 @@ The original Tandy palette path uses blue obstacles and a red marble on the firs
 
 ![Marble Madness in Tandy mode, with blue obstacles and a red marble](Screenshots/Tandy%20mode.png)
 
+### Earlier v4 menu
+
+![Preserved v4 menu screenshot supplied by Retro Erik](Screenshots/Menu.png)
+
 ## Testing
 
 | Check | Coverage |
 |-------|----------|
-| 16-bit CPU execution | Command lines, preserved registers, six-level video tables, keypad mappings, boost, Pause scan sequence, countdown, PIT wrap and pacing |
+| 16-bit CPU execution | Command lines, preserved registers, VGA/MCGA detection, all six CGA/Tandy palettes, bright menus, sound isolation, keypad, Pause, countdown, and PIT pacing |
+| DOSBox 0.74-3 VGA/SVGA | Actual DAC and attribute-register reads for all six levels and both colour/composite choices; normal launcher/game flow |
+| DOSBox-X 2026.12.01 MCGA | Actual MCGA DAC reads for 24 level/option combinations; normal launcher/game flow and six-level loads |
 | DOSBox 0.74-3 CGA | Real loader/game launch, menu routing, six-level loads, timing at 5,000 and 50,000 cycles, Esc and cleanup |
 | DOSBox 0.74-3 Tandy | Loader/game flow, six-level loads, and timing at 50,000 cycles |
-| DOSBox Staging 0.83.1 | CGA composite renderer; automatic and forced Tandy; approximately 32 updates/second; pause and exit |
-| 86Box 6.0 build 9001 | Actual Composite/RGB output, C toggling, keypad 6 movement, Pause/resume, and Esc to menu/DOS |
+| DOSBox Staging 0.83.1 | VGA default and `/P` startup, P toggling, menu/race persistence, 32 updates/second, Pause, and Esc; earlier CGA composite/Tandy checks retained |
+| Historical v4: 86Box 6.0 build 9001 | Actual Composite/RGB output, C toggling, keypad 6 movement, Pause/resume, and Esc to menu/DOS |
 
-These are focused functional checks, not complete playthroughs. Physical CGA/NTSC output, real joystick calibration, and physical-machine timing still need hardware testing.
+These are focused functional checks, not complete playthroughs. Physical VGA/MCGA and CGA/NTSC output, real joystick calibration, and physical-machine timing still need hardware testing.
 
 After building the NASM listing, run the CPU checks:
 
@@ -283,10 +322,21 @@ The Windows integration runners require separately installed DOSBox executables:
 .\TESTS\RUN.PS1 -Cycles 5000
 .\TESTS\RUN.PS1 -Cycles 50000
 .\TESTS\RUN.PS1 -Cycles 50000 -Machine tandy
+.\TESTS\RUN.PS1 -Cycles 50000 -Machine vgaonly
 .\TESTS\NTSC.PS1 -DosboxPath C:\path\to\dosbox-staging\dosbox.exe
+.\TESTS\NTSC.PS1 -Machine svga_s3 -TandyPalette -DosboxPath C:\path\to\dosbox-staging\dosbox.exe
+```
+
+The palette probe executes the real video initializer and reads the emulated adapter's palette. It compares all six levels with the original CGA/Tandy register writes:
+
+```text
+uv run --with unicorn==2.1.4 python TESTS/PALETTE.PY --dosbox C:\path\to\DOSBox.exe --machine svga_s3
+uv run --with unicorn==2.1.4 python TESTS/PALETTE.PY --dosbox C:\path\to\dosbox-x.exe --machine mcga --dosbox-x
 ```
 
 See the result files in `TESTS/` and [the 86Box report](TESTS/86BOX/RESULTS.TXT). Release packaging checks every supported runtime file, each ZIP's contents and CRCs, documentation links, and the complete download's checksum.
+
+The [previous v4 full download](downloads/MMADNESS-V4-FULL.ZIP?raw=1) is preserved unchanged.
 
 ## Credits, licensing, and contributions
 

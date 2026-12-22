@@ -47,10 +47,10 @@ try {
         throw 'The assembled image has an unexpected size.'
     }
     if ($newBytes[0x38] -ne 0xe9) { throw 'The entry jump is missing.' }
-$patchRanges = @(@(0x38,0x3b), @(0x500,0x50d), @(0x6bf,0x6c2), @(0x6de,0x6e1),
-        @(0x705,0x70b), @(0x718,0x71b), @(0x817,0x81b), @(0x907,0x90a),
+    $patchRanges = @(@(0x38,0x3b), @(0x500,0x50d), @(0x5a3,0x5a7), @(0x6bf,0x6c2), @(0x6de,0x6e1),
+        @(0x705,0x70b), @(0x718,0x71b), @(0x817,0x81b), @(0x907,0x963),
         @(0x97f,0x982), @(0xd1c,0xd1f), @(0xd44,0xd47), @(0xd70,0xd73),
-        @(0xddf,0xde3), @(0x57b4,0x57b7))
+        @(0xddf,0xde3), @(0x57b4,0x583f))
     for ($byteIndex = 0; $byteIndex -lt $originalBytes.Length; $byteIndex++) {
         $allowed = $false
         foreach ($range in $patchRanges) {
@@ -71,7 +71,7 @@ $patchRanges = @(@(0x38,0x3b), @(0x500,0x50d), @(0x6bf,0x6c2), @(0x6de,0x6e1),
     Move-Item -LiteralPath $newPath -Destination $activePath -Force
     [System.IO.File]::WriteAllBytes($loaderPath, $loaderBytes)
     Write-Output ('Built game/MAIN.PTL: {0} bytes; MARBLE.COM intro removed; originals in game/ORIGINAL.' -f $newBytes.Length)
-    Write-Output 'MARBLE /C: composite; /T: Tandy. Keypad P1; Pause key. Default: 32 updates/sec.'
+    Write-Output 'MARBLE /C: composite; /T: Tandy hardware; /P: VGA/MCGA Tandy colours. Default: 32 updates/sec.'
 }
 finally {
     Pop-Location

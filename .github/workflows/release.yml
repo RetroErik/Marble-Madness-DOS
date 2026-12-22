@@ -1,8 +1,8 @@
-name: Prepare v4 draft release
+name: Prepare v5 draft release
 
 on:
   push:
-    tags: [v4]
+    tags: [v5]
 
 permissions:
   contents: write
@@ -34,9 +34,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
-            --title "Marble Madness DOS - Retro Erik Patch v4" \
+            --title "Marble Madness DOS - Retro Erik Patch v5" \
             --notes-file docs/RELEASE_NOTES.md \
-            dist/MMADNESS-V4-FULL.ZIP \
-            dist/MMADNESS-V4-UPDATE.ZIP \
-            dist/MMADNESS-V4-SOURCE.ZIP \
+            dist/MMADNESS-V5-FULL.ZIP \
+            dist/MMADNESS-V5-UPDATE.ZIP \
+            dist/MMADNESS-V5-SOURCE.ZIP \
             dist/SHA256SUMS.TXT

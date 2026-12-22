@@ -1,0 +1,1 @@
+PASS: tandy; 24 level/option combinations; adapter detection and hardware flags.
